@@ -1,19 +1,9 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { failureResponse, successResponse } from "../utils/apiResponse.js";
 
-export function createReportHandlers(config) {
-  const {
-    label,
-    validate,
-    request,
-    read,
-    resultKey,
-    generatePdf,
-    filename,
-    messages = {},
-  } = config;
-  const handler = (pdf = false) =>
-    asyncHandler(async (req, res) => {
+export function createReportHandlers (config) {
+  const { label, validate, request, read, resultKey, generatePdf, filename, messages = {}, } = config;
+  const handler = (pdf = false) => asyncHandler(async (req, res) => {
       const errors = validate(req.body);
       if (errors.length)
         return failureResponse(res, {
@@ -62,9 +52,7 @@ export function createReportHandlers(config) {
       }
       return successResponse(res, { message: messages.success, data: { data } });
     });
-  const status =
-    read &&
-    asyncHandler(async (req, res) => {
+  const status = read && asyncHandler(async (req, res) => {
       const job = await read(req.client.client_id, req.params.requestId);
       if (!job)
         return failureResponse(res, {

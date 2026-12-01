@@ -1,73 +1,355 @@
 <!doctype html>
-<html
-  ><head
-    ><meta charset="utf-8" /><title>Item Sales Comparison</title>
-    <style>
-      body { font-family: Report-latin, Report-devanagari, sans-serif; color: #111; font-size: 11px; }
-      h1 { font-size: 20px; margin: 0 0 8px; }
-      p { margin: 4px 0; }
-      table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-      thead { display: table-header-group; }
-      tr { break-inside: avoid; }
-      th, td { padding: 7px 6px; border-bottom: 1px solid #ddd; text-align: right; vertical-align: top; overflow-wrap: anywhere; }
-      th { background: #f1f5f9; }
-      th:first-child, td:first-child { text-align: left; }
-      .note { color: #555; font-size: 10px; }
-      .totals { font-weight: bold; }
-      .comparison-section { margin-top: 18px; break-inside: avoid; }
-      h2 { font-size: 14px; margin: 0 0 4px; break-after: avoid; }
-    </style></head
-  ><body>
-    <h1>Item Sales Comparison</h1>
-    <p>Comparison: {{comparison_type_label}}</p>
-    <p>A: <strong>{{company_a}}</strong></p
-    ><p>B: <strong>{{company_b}}</strong></p>
-    <p
-      >{{#if from_date}}{{from_date}} to {{to_date}}{{else}}Company-wise comparison periods{{/if}} ·
-      Sales basis: {{sales_basis}} · Match by: {{match_by}}</p
-    >
-    <p
-      >{{#if item_code}}Item Code: {{item_code}}{{else}}{{#if stock_item}}Stock Item Name:
-      {{stock_item}}{{else}}All stock items{{/if}}{{/if}}</p
-    >
-    <p class="note"
-      >Change compares B with A. Increase means higher sales; Decrease means lower sales. Item
-      values exclude separate tax and invoice charges. Quantities use each item's reported unit. No
-      currency or unit conversion.</p
-    >
-    {{#each companies}}<p class="note"
-      >{{company_name}} · {{from_date}} to {{to_date}} · Currency: {{#if
-      currency}}{{currency}}{{else}}unverified{{/if}} · Cache updated: {{cache_updated_at}}</p
-    >{{/each}} {{#each warnings}}<p class="note">{{this}}</p>{{/each}} {{#if is_monthly}}<p
-      class="note"
-      >Selected-period totals — A: {{total_a}} · B: {{total_b}} · {{total_delta}}</p
-    >{{/if}} {{#each sections}}<section class="comparison-section">
-      <h2>{{title}}</h2><p class="note">{{period_label}}</p>
-      {{#if comparison_available}}
-      <table
-        ><thead
-          ><tr
-            ><th>Item / Code</th><th>A quantity</th><th>A value</th><th>B quantity</th
-            ><th>B value</th><th>Quantity change</th><th>Value change</th></tr
-          ></thead
-        >
-        <tbody
-          >{{#each rows}}<tr
-            ><td
-              >{{stock_item}}{{#if item_code}}<br /><span class="note">{{item_code}}</span
-              >{{/if}}{{#if alternate_name}}<br /><span class="note">B: {{alternate_name}}</span
-              >{{/if}}</td
-            ><td>{{quantity_a}} {{unit_a}}</td><td>{{amount_a}}</td
-            ><td>{{quantity_b}} {{unit_b}}</td><td>{{amount_b}}</td><td>{{quantity_delta}}</td
-            ><td>{{amount_delta}}</td></tr
-          >{{else}}<tr><td colspan="7">No stock items to compare.</td></tr
-          >{{/each}}
-          <tr class="totals"
-            ><td>Total value</td><td></td><td>{{total_a}}</td><td></td><td>{{total_b}}</td><td></td
-            ><td>{{total_delta}}</td></tr
-          ></tbody
-        ></table
-      >{{else}}<p class="note">{{message}}</p>{{/if}}</section
-    >{{/each}}
-  </body></html
->
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Item Sales Comparison</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 12mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: #172033;
+      font-family: Report-latin, Report-devanagari, Arial, sans-serif;
+      font-size: 10px;
+    }
+
+    .report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 0 0 12px;
+      border-bottom: 2px solid #1d4ed8;
+    }
+
+    h1 {
+      margin: 0;
+      color: #102044;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin: 5px 0 0;
+      color: #64748b;
+      font-size: 10px;
+    }
+
+    .basis {
+      padding: 6px 9px;
+      border: 1px solid #dbeafe;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: #1e40af;
+      font-size: 9px;
+    }
+
+    .company-meta {
+      display: flex;
+      gap: 10px;
+      margin: 12px 0 8px;
+    }
+
+    .company-card {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      background: #f8fafc;
+    }
+
+    .company-name {
+      color: #102044;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .company-period {
+      margin-top: 3px;
+      color: #64748b;
+      font-size: 9px;
+    }
+
+    .fy-tag {
+      float: right;
+      padding: 2px 6px;
+      border-radius: 10px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .notes {
+      margin: 8px 0;
+      color: #64748b;
+      font-size: 9px;
+      line-height: 1.4;
+    }
+
+    .warning {
+      color: #9a3412;
+    }
+
+    .comparison-section {
+      margin-top: 14px;
+    }
+
+    h2 {
+      margin: 0 0 3px;
+      color: #102044;
+      font-size: 13px;
+    }
+
+    .section-period {
+      margin: 0 0 7px;
+      color: #64748b;
+      font-size: 9px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+
+    th {
+      padding: 8px 7px;
+      border: 1px solid #cbd5e1;
+      background: #eaf1fb;
+      color: #1e293b;
+      text-align: left;
+      font-size: 9px;
+    }
+
+    td {
+      padding: 7px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .comparison-row td {
+      border-top: 0;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #f8fafc;
+    }
+
+    .item-cell {
+      width: 17%;
+    }
+
+    .year-cell {
+      width: 31%;
+    }
+
+    .delta-cell {
+      width: 10.5%;
+      text-align: right;
+    }
+
+    .item-name {
+      color: #102044;
+      font-weight: 700;
+    }
+
+    .dealer-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 0;
+      border-bottom: 1px dotted #e2e8f0;
+    }
+
+    .dealer-row:last-child {
+      border-bottom: 0;
+    }
+
+    .dealer-name {
+      color: #334155;
+    }
+
+    .dealer-code {
+      color: #64748b;
+      font-size: 8px;
+    }
+
+    .dealer-qty {
+      flex: 0 0 auto;
+      color: #0f766e;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .no-dealers {
+      color: #94a3b8;
+      font-style: italic;
+    }
+
+    .item-total {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 5px;
+      padding-top: 5px;
+      color: #334155;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .delta {
+      color: #1e40af;
+      font-weight: 700;
+    }
+
+    .totals td {
+      background: #eff6ff;
+      color: #102044;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      margin-top: 7px;
+      color: #64748b;
+      font-size: 8px;
+    }
+
+  </style>
+</head>
+<body>
+  <header class="report-header">
+    <div>
+      <h1>Item Sales Comparison</h1>
+      <p class="subtitle">{{comparison_type_label}}</p>
+    </div>
+  </header>
+
+  <div class="company-meta">
+    {{#each companies}}
+    <div class="company-card">
+      <span class="fy-tag">{{financial_year}}</span>
+      <div class="company-name">{{company_name}}</div>
+      <div class="company-period">Synced: {{synced_from_date}} to {{synced_to_date}}</div>
+      <div class="company-period">Report: {{from_date}} to {{to_date}} · Currency:
+        {{#if currency}}
+        {{currency}}
+        {{else}}
+        unverified
+        {{/if}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+
+  {{#if stock_item_label}}
+  <p class="notes">Stock Item Name: <strong>{{stock_item_label}}</strong> {{#if stock_item_label}}({{item_code}}){{/if}}</p>
+  {{/if}}
+  {{#each warnings}}
+  <p class="notes warning">{{this}}</p>
+  {{/each}}
+  {{#if is_monthly}}
+  <p class="notes">Selected-period totals — A: {{total_a}} · B: {{total_b}} · Change: {{total_delta}}</p>
+  {{/if}}
+
+  {{#each sections}}
+  <section class="comparison-section">
+    <h2>{{title}}</h2>
+    <p class="section-period">{{period_label}}</p>
+    {{#if comparison_available}}
+    <table>
+      <thead>
+        <tr>
+          <th class="item-cell">Stock Item Name</th>
+          <th class="year-cell">{{company_a_label}} · Dealer and Qty</th>
+          <th class="year-cell">{{company_b_label}} · Dealer and Qty</th>
+          <th class="delta-cell">Qty Δ</th>
+          <th class="delta-cell">Value Δ</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each rows}}
+        <tr class="comparison-row">
+          <td>
+            <div class="item-name">{{stock_item}}</div>
+          </td>
+          <td>
+            {{#if dealers_a.length}}
+            {{#each dealers_a}}
+            <div class="dealer-row">
+              <span class="dealer-name">{{name}}
+                {{#if dealer_code}}
+                <span class="dealer-code">({{dealer_code}})</span>
+                {{/if}}
+              </span>
+              <span class="dealer-qty">{{qty_label}} {{unit}}</span>
+            </div>
+            {{/each}}
+            {{else}}
+            <span class="no-dealers">No dealer details</span>
+            {{/if}}
+          </td>
+          <td>
+            {{#if dealers_b.length}}
+            {{#each dealers_b}}
+            <div class="dealer-row">
+              <span class="dealer-name">{{name}}
+                {{#if dealer_code}}
+                <span class="dealer-code">({{dealer_code}})</span>
+                {{/if}}
+              </span>
+              <span class="dealer-qty">{{qty_label}} {{unit}}</span>
+            </div>
+            {{/each}}
+            {{else}}
+            <span class="no-dealers">No dealer details</span>
+            {{/if}}
+          </td>
+          <td class="delta-cell delta">{{quantity_delta}}</td>
+          <td class="delta-cell delta">{{amount_delta}}</td>
+        </tr>
+        <tr class="totals">
+          <td>Total sales quantity</td>
+          <td class="text-right">{{quantity_a}} {{unit_a}}</td>
+          <td class="text-right">{{quantity_b}} {{unit_b}}</td>
+          <td></td>
+          <td class="text-right">{{total_delta}}</td>
+        </tr>
+        {{else}}
+        <tr>
+          <td colspan="5">No stock items to compare.</td>
+        </tr>
+        {{/each}}
+        <tr class="totals">
+          <td>Total sales value</td>
+          <td class="text-right">{{total_a}} </td>
+          <td class="text-right">{{total_b}}</td>
+          <td></td>
+          <td class="text-right">{{total_delta}}</td>
+        </tr>
+      </tbody>
+    </table>
+    {{else}}
+    <p class="notes">{{message}}</p>
+    {{/if}}
+    <p class="footer-note">A quantity change is available only when the units are comparable. No automatic unit or
+      currency conversion is applied.</p>
+  </section>
+  {{/each}}
+</body>
+</html>

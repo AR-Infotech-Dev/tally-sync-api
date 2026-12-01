@@ -57,7 +57,7 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
   const decoded = reports.map((report) => {
     if (
       report.comparison_type !== "month-wise" ||
-      ![1, 2].includes(report.monthly_data_version) ||
+      ![1, 2, 3].includes(report.monthly_data_version) ||
       !Array.isArray(report.monthly_data)
     )
       fail("Connector did not return monthly cached sales. Update Connector and retry.");
@@ -68,7 +68,8 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
     for (const record of report.monthly_data) {
       if (
         !Array.isArray(record) ||
-        record.length !== (report.monthly_data_version === 2 ? 8 : 6) ||
+        record.length !==
+          (report.monthly_data_version === 3 ? 9 : report.monthly_data_version === 2 ? 8 : 6) ||
         !calendars.has(record[0]) ||
         !Number.isSafeInteger(record[1]) ||
         record[1] < 0 ||
@@ -77,21 +78,34 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
         !Number.isSafeInteger(record[3]) ||
         !Number.isFinite(record[4]) ||
         !Number.isSafeInteger(record[5]) ||
-        (report.monthly_data_version === 2 &&
+        (report.monthly_data_version >= 2 &&
           ((record[6] !== null && (typeof record[6] !== "string" || !record[6].trim())) ||
             typeof record[7] !== "boolean" ||
             (!record[7] && (record[2] !== 0 || record[4] !== 0)) ||
-            (report.rows[record[1]].quantity_complete !== false && !record[7])))
+            (report.rows[record[1]].quantity_complete !== false && !record[7]))) ||
+        (report.monthly_data_version === 3 &&
+          (!Array.isArray(record[8]) ||
+            record[8].some(
+              dealer =>
+                !dealer ||
+                typeof dealer.name !== "string" ||
+                !dealer.name.trim() ||
+                (dealer.dealer_code !== null && typeof dealer.dealer_code !== "string") ||
+                (dealer.qty !== null && !Number.isFinite(dealer.qty)) ||
+                (dealer.unit !== null && typeof dealer.unit !== "string") ||
+                typeof dealer.quantity_complete !== "boolean",
+            )))
       )
         fail("Connector returned invalid monthly sales data. No partial comparison was generated.");
       const [month, index, ...values] = record;
       if (!months.has(month)) months.set(month, new Map());
       if (months.get(month).has(index)) fail("Connector returned duplicate monthly sales rows.");
       const row = Object.fromEntries(keys.map((key, i) => [key, values[i]]));
-      if (report.monthly_data_version === 2) {
+      if (report.monthly_data_version >= 2) {
         row.unit = record[6];
         row.quantity_complete = record[7];
       }
+      if (report.monthly_data_version === 3) row.dealers = record[8];
       months.get(month).set(index, row);
       if (!sums.has(index)) sums.set(index, zero());
       for (const key of keys) sums.get(index)[key] += row[key];
@@ -149,14 +163,18 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
         period_source: "requested_range",
         quantity_issue_count: undefined,
         quantity_issue_samples: undefined,
-        rows: report.rows.map((row, rowIndex) => ({
-          ...row,
-          ...(decoded[i].months.get(periods[i].month)?.get(rowIndex) || {
-            ...zero(),
-            quantity_complete: true,
-            unit: row.quantity_complete === false ? null : row.unit,
-          }),
-        })),
+        rows: report.rows.map((row, rowIndex) => {
+          const monthlyRow = decoded[i].months.get(periods[i].month)?.get(rowIndex);
+          return {
+            ...row,
+            ...(monthlyRow || {
+              ...zero(),
+              quantity_complete: true,
+              unit: row.quantity_complete === false ? null : row.unit,
+            }),
+            dealers: monthlyRow?.dealers || [],
+          };
+        }),
       }));
       const monthlyInput = {
         ...input,

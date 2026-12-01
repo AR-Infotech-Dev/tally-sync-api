@@ -78,8 +78,8 @@ export function validateItemSalesComparison (body) {
         });
     }
   }
-  if (body.match_by !== undefined && !["item_code", "stock_item"].includes(body.match_by))
-    errors.push({ field: "match_by", message: "Use item_code or stock_item." });
+  if (body.match_by !== undefined && body.match_by !== "item_code")
+    errors.push({ field: "match_by", message: "Item Sales Comparison matches by item_code." });
   if (body.sales_basis !== undefined && !["net", "gross"].includes(body.sales_basis))
     errors.push({ field: "sales_basis", message: "Use net or gross." });
   if (

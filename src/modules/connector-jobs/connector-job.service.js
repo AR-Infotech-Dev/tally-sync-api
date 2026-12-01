@@ -17,8 +17,7 @@ import {
   assertConnectorResponsive,
   assertNoAvailabilityFailure,
 } from "../connectors/connectorAvailability.service.js";
-
-export async function queueConnectorJob(input) {
+export async function queueConnectorJob (input) {
   const type = input.transaction_type || "sales_order";
   const config = getConnectorJobType(type);
   const availability = await assertConnectorResponsive(input.client_id);
@@ -62,10 +61,9 @@ export async function queueConnectorJob(input) {
   );
   return { request: result.request, duplicate: result.duplicate, connectorNotified };
 }
-
 export const readConnectorJob = (clientId, requestId) => getConnectorJob(clientId, requestId);
 
-export async function waitForConnectorJobCompletion(
+export async function waitForConnectorJobCompletion (
   clientId,
   requestId,
   {
@@ -84,7 +82,7 @@ export async function waitForConnectorJobCompletion(
       return { request, timedOut: false };
     }
     assertConnectorConnected(clientId, { request_id: requestId, status: request.status });
-    await new Promise((resolve) =>
+    await new Promise(resolve =>
       setTimeout(resolve, Math.min(pollIntervalMs, Math.max(0, deadline - Date.now()))),
     );
   }
@@ -95,7 +93,7 @@ export async function waitForConnectorJobCompletion(
   return { request, timedOut: !request || !["succeeded", "failed"].includes(request.status) };
 }
 
-export async function requestConnectorReport(
+export async function requestConnectorReport (
   clientId,
   lookup,
   transactionType,
@@ -122,7 +120,7 @@ export async function requestConnectorReport(
   };
 }
 
-export async function readConnectorReport(clientId, requestId, transactionType) {
+export async function readConnectorReport (clientId, requestId, transactionType) {
   const request = await readConnectorJob(clientId, requestId);
   return request?.transaction_type === transactionType ? request : null;
 }

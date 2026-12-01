@@ -2,12 +2,12 @@ import { comparisonPeriods } from "./item-sales-comparison.periods.js";
 import { isIsoDate } from "../../shared/utils/dateValidation.js";
 import { buildMonthComparisons } from "./item-sales-comparison.months.js";
 
-const key = (value) =>
+const key = value =>
   String(value || "")
     .normalize("NFKC")
     .trim()
     .toLowerCase();
-const roundQuantity = (value) => {
+const roundQuantity = value => {
   if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER)
     throw comparisonError("Item sales quantity exceeds the supported range.", 502);
   return Math.round(value * 1e9) / 1e9;
@@ -16,23 +16,28 @@ const percent = (difference, base) =>
   base === 0 ? null : Math.round((difference / Math.abs(base)) * 10000) / 100;
 export const comparisonError = (message, status = 409) =>
   Object.assign(new Error(message), { status, apiCode: 2012 });
-const safeCents = (value) => {
+const safeCents = value => {
   if (!Number.isSafeInteger(value))
     throw comparisonError("Item sales amount exceeds the supported range.", 502);
   return value;
 };
 
-export const comparisonMatchBy = (input) =>
-  input.match_by || (input.stock_item !== undefined ? "stock_item" : "item_code");
+export const comparisonMatchBy = input => input.match_by || "item_code";
+const financialYear = report => {
+  const from = report?.synced_from_date;
+  const to = report?.synced_to_date;
+  return from && to ? `${from.slice(0, 4)}-${to.slice(2, 4)}` : null;
+};
 
-function buildSummaryComparison(reports, input) {
+function buildSummaryComparison (reports, input) {
+  // console.log("Reports:", reports);
   const matchBy = comparisonMatchBy(input);
   const basis = input.sales_basis || "gross";
   const selectedCode = key(input.item_code);
   const selectedName = key(input.stock_item);
   const selected = Boolean(selectedCode || selectedName);
   const periods = comparisonPeriods(input);
-  reports = reports.map((report) => {
+  reports = reports.map(report => {
     if (key(report.item_code) !== selectedCode)
       throw comparisonError(
         "Connector did not confirm the requested Item Code filter. Update Connector and retry.",
@@ -47,7 +52,7 @@ function buildSummaryComparison(reports, input) {
       ...report,
       rows:
         selected && Array.isArray(report.rows)
-          ? report.rows.filter((row) =>
+          ? report.rows.filter(row =>
               selectedCode
                 ? key(row.item_code) === selectedCode
                 : key(row.stock_item) === selectedName,
@@ -57,8 +62,8 @@ function buildSummaryComparison(reports, input) {
   });
   const valueComparable = Boolean(
     reports[0].currency &&
-    reports[1].currency &&
-    key(reports[0].currency) === key(reports[1].currency),
+      reports[1].currency &&
+      key(reports[0].currency) === key(reports[1].currency),
   );
   const maps = reports.map((report, index) => {
     const expected = periods[index];
@@ -97,15 +102,28 @@ function buildSummaryComparison(reports, input) {
           !row.unit &&
           (row.sales_quantity !== 0 || row.return_quantity !== 0)) ||
         !(row.quantity_complete === false
-          ? [row.sales_quantity, row.return_quantity].every(
-              (value) => value === null || value === 0,
-            )
+          ? [row.sales_quantity, row.return_quantity].every(value => value === null || value === 0)
           : [row.sales_quantity, row.return_quantity].every(Number.isFinite))
       )
         throw comparisonError(
           "Item sales contains a missing item identity or invalid quantity.",
           502,
         );
+      if (
+        row.dealers !== undefined &&
+        (!Array.isArray(row.dealers) ||
+          row.dealers.some(
+            dealer =>
+              !dealer ||
+              typeof dealer.name !== "string" ||
+              !dealer.name.trim() ||
+              (dealer.dealer_code !== null && typeof dealer.dealer_code !== "string") ||
+              (dealer.qty !== null && !Number.isFinite(dealer.qty)) ||
+              (dealer.unit !== null && typeof dealer.unit !== "string") ||
+              typeof dealer.quantity_complete !== "boolean",
+          ))
+      )
+        throw comparisonError("Item sales contains invalid dealer identity data.", 502);
       if (rows.has(identity))
         throw comparisonError(
           `Item '${row[matchBy]}' has multiple names or quantity units within ${report.company}. Use consistent Item Codes and units in Tally.`,
@@ -116,23 +134,27 @@ function buildSummaryComparison(reports, input) {
     }
     return rows;
   });
-  if (selected && maps.every((rows) => rows.size === 0))
+  if (selected && maps.every(rows => rows.size === 0))
     throw comparisonError(
-      `${selectedCode ? "Item Code" : "Stock Item Name"} '${(input.item_code ?? input.stock_item).trim()}' was not found in either company.`,
+      `${selectedCode ? "Item Code" : "Stock Item Name"} '${(
+        input.item_code ?? input.stock_item
+      ).trim()}' was not found in either company.`,
       404,
     );
-  const metrics = (row) => ({
+  const metrics = (row, report) => ({
+    financial_year: financialYear(report),
     stock_item: row?.stock_item || null,
     item_code: row?.item_code || null,
+    dealers: row?.dealers || [],
     unit: row?.quantity_complete === false ? null : row?.unit || null,
     quantity_complete: row?.quantity_complete !== false,
     has_sales: Boolean(
       row &&
-      (row.quantity_complete === false ||
-        row.sales_quantity ||
-        row.return_quantity ||
-        row.sales_cents ||
-        row.return_cents),
+        (row.quantity_complete === false ||
+          row.sales_quantity ||
+          row.return_quantity ||
+          row.sales_cents ||
+          row.return_cents),
     ),
     sales_quantity:
       row?.quantity_complete === false ? null : roundQuantity(row?.sales_quantity || 0),
@@ -149,11 +171,11 @@ function buildSummaryComparison(reports, input) {
     amount:
       safeCents((row?.sales_cents || 0) - (basis === "net" ? row?.return_cents || 0 : 0)) / 100,
   });
-  const rows = [...new Set([...maps[0].keys(), ...maps[1].keys()])].sort().map((identity) => {
+  const rows = [...new Set([...maps[0].keys(), ...maps[1].keys()])].sort().map(identity => {
     const a = maps[0].get(identity),
       b = maps[1].get(identity);
-    const first = metrics(a),
-      second = metrics(b);
+    const first = metrics(a, reports[0]),
+      second = metrics(b, reports[1]);
     const sameUnit =
       first.quantity_complete &&
       second.quantity_complete &&
@@ -190,7 +212,7 @@ function buildSummaryComparison(reports, input) {
       if (!row.unit || row.quantity_complete === false) continue;
       const unitKey = key(row.unit);
       const previous = quantities.get(unitKey) || { unit: row.unit, quantity: 0 };
-      previous.quantity = roundQuantity(previous.quantity + metrics(row).quantity);
+      previous.quantity = roundQuantity(previous.quantity + metrics(row, report).quantity);
       quantities.set(unitKey, previous);
     }
     return {
@@ -198,20 +220,24 @@ function buildSummaryComparison(reports, input) {
       sales_amount: sales / 100,
       return_amount: returns / 100,
       amount: safeCents(sales - (basis === "net" ? returns : 0)) / 100,
-      quantity_complete: report.rows.every((row) => row.quantity_complete !== false),
-      quantities: report.rows.every((row) => row.quantity_complete !== false)
+      quantity_complete: report.rows.every(row => row.quantity_complete !== false),
+      quantities: report.rows.every(row => row.quantity_complete !== false)
         ? [...quantities.values()]
         : [],
     };
   });
   const warnings = [];
+  if (reports.some(report => report.dealer_details_complete !== true))
+    warnings.push(
+      "Some dealer names or codes are unavailable in the saved item sales. Sync these companies again with the updated Connector.",
+    );
   if (!valueComparable)
     warnings.push(
       "Amounts are shown in each company's base currency. Amount differences are unavailable because a common currency could not be verified; no currency conversion is performed.",
     );
   if (
     rows.some(
-      (row) =>
+      row =>
         row.company_a.quantity_complete &&
         row.company_b.quantity_complete &&
         !row.quantity_comparable,
@@ -220,7 +246,7 @@ function buildSummaryComparison(reports, input) {
     warnings.push(
       "Some matching items use different quantity units. Their quantity differences are unavailable; units are not converted automatically.",
     );
-  if (rows.some((row) => !row.company_a.quantity_complete || !row.company_b.quantity_complete))
+  if (rows.some(row => !row.company_a.quantity_complete || !row.company_b.quantity_complete))
     warnings.push(
       "Some item quantities are unavailable because saved quantities or their units could not be combined safely. All item values remain included; unavailable quantities are not treated as zero.",
     );
@@ -246,6 +272,7 @@ function buildSummaryComparison(reports, input) {
     companies: reports.map((report, index) => ({
       company_id: input.company_ids[index].trim(),
       company_name: report.company,
+      financial_year: financialYear(report),
       currency: report.currency || null,
       source: report.source,
       from_date: report.from_date,
@@ -273,7 +300,7 @@ function buildSummaryComparison(reports, input) {
   };
 }
 
-export function buildItemSalesComparison(reports, input) {
+export function buildItemSalesComparison (reports, input) {
   const comparisonType = input.comparison_type || "year-wise";
   const summary = buildSummaryComparison(reports, input);
   if (comparisonType === "year-wise") return { ...summary, comparison_type: comparisonType };
@@ -281,11 +308,11 @@ export function buildItemSalesComparison(reports, input) {
     throw comparisonError("Use comparison_type year-wise or month-wise.", 400);
   const months = buildMonthComparisons(reports, input, buildSummaryComparison, comparisonError);
   const warnings = [...summary.warnings];
-  if (months.some((month) => !month.comparison_available))
+  if (months.some(month => !month.comparison_available))
     warnings.push(
       "Some months are outside one selected period and cannot be compared. Overall totals still use each company's full selected period.",
     );
-  if (months.some((month) => month.partial_month))
+  if (months.some(month => month.partial_month))
     warnings.push(
       "Some monthly periods are partial. Check each company's monthly dates before comparing them.",
     );

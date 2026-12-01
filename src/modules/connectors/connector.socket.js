@@ -34,7 +34,7 @@ async function emitPendingConnectorJobs(clientId, socket) {
     socket.emit(signal.event, signal.payload);
   }
   if (requests.length) {
-    console.info("Queued jobs sent to connector:", { clientId, count: requests.length });
+    // console.info("Queued jobs sent to connector:", { clientId, count: requests.length });
     recordConsoleLog("info", "Queued sales order signals dispatched", {
       source: "socket",
       clientId,
@@ -214,7 +214,7 @@ export function registerConnectorSocketHandlers(socket) {
           message: error.message,
         }),
       );
-    console.info("Connector registered:", { clientId, connectorId, socketId: socket.id });
+    // console.info("Connector registered:", { clientId, connectorId, socketId: socket.id });
     recordConsoleLog("success", "Connector registered", {
       source: "socket",
       clientId,
@@ -290,12 +290,12 @@ export function registerConnectorSocketHandlers(socket) {
         console.error("Could not mark transaction as processing:", error.message),
       );
     }
-    console.info("Connector event ACK:", {
-      clientId: socket.data.clientId,
-      connectorId: socket.data.connectorId,
-      event: payload.event,
-      at: payload.at,
-    });
+    // console.info("Connector event ACK:", {
+    //   clientId: socket.data.clientId,
+    //   connectorId: socket.data.connectorId,
+    //   event: payload.event,
+    //   at: payload.at,
+    // });
     recordConsoleLog("success", "Connector acknowledged server event", {
       source: "socket",
       clientId: socket.data.clientId,
@@ -366,11 +366,11 @@ export function registerConnectorSocketHandlers(socket) {
         tally_result: payload.tally_result,
       });
       const transactionLabel = getConnectorJobType(payload.transaction_type).label;
-      console.info(`${transactionLabel} job update:`, {
-        clientId: socket.data.clientId,
-        requestId: payload.request_id,
-        status: payload.status,
-      });
+      // console.info(`${transactionLabel} job update:`, {
+      //   clientId: socket.data.clientId,
+      //   requestId: payload.request_id,
+      //   status: payload.status,
+      // });
       recordConsoleLog(
         payload.status === "failed" ? "error" : payload.status === "succeeded" ? "success" : "info",
         `${transactionLabel} ${payload.status}`,

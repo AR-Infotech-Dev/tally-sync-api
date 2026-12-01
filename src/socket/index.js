@@ -13,14 +13,14 @@ export const initSocket = (server) => {
   });
 
   io.on("connection", (socket) => {
-    console.info("Socket connected:", socket.id);
+    // console.info("Socket connected:", socket.id);
     recordConsoleLog("info", "Socket transport connected", {
       source: "socket",
       socketId: socket.id,
     });
     registerConnectorSocketHandlers(socket);
     socket.on("disconnect", (reason) => {
-      console.info("Socket disconnected:", socket.id, reason);
+      // console.info("Socket disconnected:", socket.id, reason);
       recordConsoleLog("warn", "Socket transport disconnected", {
         source: "socket",
         socketId: socket.id,
@@ -28,7 +28,7 @@ export const initSocket = (server) => {
       });
     });
   });
-  console.info("Socket Initialized");
+  // console.info("Socket Initialized");
 };
 export const getIO = () => {
   if (!io) {

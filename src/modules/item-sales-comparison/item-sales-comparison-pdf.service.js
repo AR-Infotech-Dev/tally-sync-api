@@ -9,12 +9,21 @@ const change = (value, decimals = 2) => {
   if (Number(value) === 0) return "No change";
   return `${value < 0 ? "Decrease" : "Increase"} ${number(Math.abs(value), decimals)}`;
 };
+const dealersForPdf = dealers =>
+  (dealers || []).map(dealer => ({
+    ...dealer,
+    qty_label:
+      dealer.qty === null ? "Unavailable" : number(dealer.qty, 9),
+  }));
 function comparisonSection(report, title) {
   const available = report.comparison_available !== false;
   return {
     ...report,
     title,
+    stock_item_label: report.stock_item || report.rows?.[0]?.stock_item || null,
     comparison_available: available,
+    company_a_label: report.companies[0]?.financial_year || "Company A",
+    company_b_label: report.companies[1]?.financial_year || "Company B",
     period_label: report.companies
       .map(
         (company, index) =>
@@ -27,6 +36,8 @@ function comparisonSection(report, title) {
         row.company_b.stock_item && row.company_b.stock_item !== row.stock_item
           ? row.company_b.stock_item
           : null,
+      dealers_a: dealersForPdf(row.company_a.dealers),
+      dealers_b: dealersForPdf(row.company_b.dealers),
       quantity_a: number(row.company_a.quantity, 9),
       quantity_b: number(row.company_b.quantity, 9),
       unit_a: row.company_a.quantity === null ? null : row.company_a.unit || row.company_b.unit,
