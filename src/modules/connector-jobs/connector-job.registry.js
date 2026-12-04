@@ -72,6 +72,8 @@ export const connectorJobTypes = Object.freeze({
   outstanding: report("Outstanding"),
   stock_item_movement: report("Stock Item Movement Analysis", true),
   item_sales: report("Cached Item Sales"),
+  stock_summary: report("Stock Summary", false),
+  stock_item_statement: report("Stock Item Statement", false),
 });
 
 export function getConnectorJobType(type = "sales_order") {

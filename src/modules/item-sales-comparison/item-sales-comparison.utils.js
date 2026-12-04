@@ -30,7 +30,6 @@ const financialYear = report => {
 };
 
 function buildSummaryComparison (reports, input) {
-  // console.log("Reports:", reports);
   const matchBy = comparisonMatchBy(input);
   const basis = input.sales_basis || "gross";
   const selectedCode = key(input.item_code);
@@ -124,6 +123,25 @@ function buildSummaryComparison (reports, input) {
           ))
       )
         throw comparisonError("Item sales contains invalid dealer identity data.", 502);
+      if (
+        row.sales_lines !== undefined &&
+        (!Array.isArray(row.sales_lines) ||
+          row.sales_lines.some(
+            line =>
+              !line ||
+              typeof line.name !== "string" ||
+              !line.name.trim() ||
+              (line.dealer_code !== null && typeof line.dealer_code !== "string") ||
+              (line.qty !== null && !Number.isFinite(line.qty)) ||
+              (line.unit !== null && typeof line.unit !== "string") ||
+              (line.rate !== null && typeof line.rate !== "string") ||
+              !Number.isFinite(line.value) ||
+              typeof line.voucher_date !== "string" ||
+              (line.voucher_no !== null && typeof line.voucher_no !== "string") ||
+              typeof line.quantity_complete !== "boolean",
+          ))
+      )
+        throw comparisonError("Item sales contains invalid voucher-level dealer rows.", 502);
       if (rows.has(identity))
         throw comparisonError(
           `Item '${row[matchBy]}' has multiple names or quantity units within ${report.company}. Use consistent Item Codes and units in Tally.`,
@@ -146,6 +164,7 @@ function buildSummaryComparison (reports, input) {
     stock_item: row?.stock_item || null,
     item_code: row?.item_code || null,
     dealers: row?.dealers || [],
+    sales_lines: row?.sales_lines || [],
     unit: row?.quantity_complete === false ? null : row?.unit || null,
     quantity_complete: row?.quantity_complete !== false,
     has_sales: Boolean(

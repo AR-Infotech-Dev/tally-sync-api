@@ -15,6 +15,22 @@ const dealersForPdf = dealers =>
     qty_label:
       dealer.qty === null ? "Unavailable" : number(dealer.qty, 9),
   }));
+const salesLinesForPdf = (lines, dealers) => {
+  if (Array.isArray(lines) && lines.length)
+    return lines.map(line => ({
+      ...line,
+      qty_label: line.qty === null ? "Unavailable" : number(line.qty, 9),
+      rate_label: line.rate || "-",
+      value_label: number(line.value),
+      voucher_label: [line.voucher_date, line.voucher_no].filter(Boolean).join(" · "),
+    }));
+  return dealersForPdf(dealers).map(dealer => ({
+    ...dealer,
+    rate_label: "-",
+    value_label: "-",
+    voucher_label: "",
+  }));
+};
 function comparisonSection(report, title) {
   const available = report.comparison_available !== false;
   return {
@@ -38,6 +54,8 @@ function comparisonSection(report, title) {
           : null,
       dealers_a: dealersForPdf(row.company_a.dealers),
       dealers_b: dealersForPdf(row.company_b.dealers),
+      sales_lines_a: salesLinesForPdf(row.company_a.sales_lines, row.company_a.dealers),
+      sales_lines_b: salesLinesForPdf(row.company_b.sales_lines, row.company_b.dealers),
       quantity_a: number(row.company_a.quantity, 9),
       quantity_b: number(row.company_b.quantity, 9),
       unit_a: row.company_a.quantity === null ? null : row.company_a.unit || row.company_b.unit,

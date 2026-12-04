@@ -57,7 +57,7 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
   const decoded = reports.map((report) => {
     if (
       report.comparison_type !== "month-wise" ||
-      ![1, 2, 3].includes(report.monthly_data_version) ||
+      ![1, 2, 3, 4].includes(report.monthly_data_version) ||
       !Array.isArray(report.monthly_data)
     )
       fail("Connector did not return monthly cached sales. Update Connector and retry.");
@@ -69,7 +69,13 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
       if (
         !Array.isArray(record) ||
         record.length !==
-          (report.monthly_data_version === 3 ? 9 : report.monthly_data_version === 2 ? 8 : 6) ||
+          (report.monthly_data_version === 4
+            ? 10
+            : report.monthly_data_version === 3
+              ? 9
+              : report.monthly_data_version === 2
+                ? 8
+                : 6) ||
         !calendars.has(record[0]) ||
         !Number.isSafeInteger(record[1]) ||
         record[1] < 0 ||
@@ -83,7 +89,7 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
             typeof record[7] !== "boolean" ||
             (!record[7] && (record[2] !== 0 || record[4] !== 0)) ||
             (report.rows[record[1]].quantity_complete !== false && !record[7]))) ||
-        (report.monthly_data_version === 3 &&
+        (report.monthly_data_version >= 3 &&
           (!Array.isArray(record[8]) ||
             record[8].some(
               dealer =>
@@ -94,6 +100,22 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
                 (dealer.qty !== null && !Number.isFinite(dealer.qty)) ||
                 (dealer.unit !== null && typeof dealer.unit !== "string") ||
                 typeof dealer.quantity_complete !== "boolean",
+            ))) ||
+        (report.monthly_data_version === 4 &&
+          (!Array.isArray(record[9]) ||
+            record[9].some(
+              line =>
+                !line ||
+                typeof line.name !== "string" ||
+                !line.name.trim() ||
+                (line.dealer_code !== null && typeof line.dealer_code !== "string") ||
+                (line.qty !== null && !Number.isFinite(line.qty)) ||
+                (line.unit !== null && typeof line.unit !== "string") ||
+                (line.rate !== null && typeof line.rate !== "string") ||
+                !Number.isFinite(line.value) ||
+                typeof line.voucher_date !== "string" ||
+                (line.voucher_no !== null && typeof line.voucher_no !== "string") ||
+                typeof line.quantity_complete !== "boolean",
             )))
       )
         fail("Connector returned invalid monthly sales data. No partial comparison was generated.");
@@ -105,7 +127,8 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
         row.unit = record[6];
         row.quantity_complete = record[7];
       }
-      if (report.monthly_data_version === 3) row.dealers = record[8];
+      if (report.monthly_data_version >= 3) row.dealers = record[8];
+      if (report.monthly_data_version === 4) row.sales_lines = record[9];
       months.get(month).set(index, row);
       if (!sums.has(index)) sums.set(index, zero());
       for (const key of keys) sums.get(index)[key] += row[key];
@@ -173,6 +196,7 @@ export function buildMonthComparisons(reports, input, compare, comparisonError) 
               unit: row.quantity_complete === false ? null : row.unit,
             }),
             dealers: monthlyRow?.dealers || [],
+            sales_lines: monthlyRow?.sales_lines || [],
           };
         }),
       }));

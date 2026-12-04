@@ -31,6 +31,216 @@ tags:
   - name: Admin Console
     description: Administrative session endpoints, separate from CRM API keys.
 paths:
+  /api/v1/outstanding/byGroup:
+    post:
+      tags: [Outstanding]
+      operationId: getOutstandingByGroup
+      summary: Complete matching pending bills across all descendant groups without pagination
+      description: >-
+        Requires an online updated Connector and a complete synced company snapshot; Tally may be closed.
+        Returns only pending bills matching the optional referece literal substring.
+        reference is also accepted as an alias. Matching ignores case and includes
+        the filter anywhere in the bill reference. Descendant group levels are
+        dynamic. The result and totals cover the complete matching set, without
+        page, page_size, cursor, catalog_token or pagination fields.
+        Missing hierarchy or opening references returns 409. No Tally read or live fallback occurs.
+      security:
+        - clientId: []
+          clientApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [company_id]
+              anyOf:
+                - required: [group]
+                - required: [group_name]
+              not:
+                anyOf:
+                  - required: [page]
+                  - required: [page_size]
+                  - required: [catalog_token]
+                  - required: [cursor]
+                  - required: [ledger_name]
+                  - required: [dealer_code]
+                  - required: [from_date]
+              properties:
+                company_id:
+                  type: string
+                  pattern: '^(?:0[1-9]|[1-9][0-9]+)$'
+                group:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                group_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Alias for group; both supplied values must agree.
+                referece:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Optional literal substring; PGR matches Tax890 ~ PGR without percent wrappers.
+                reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Alias for referece; conflicting supplied filters are rejected.
+                apply_ageing:
+                  type: string
+                  enum: ["yes", "no"]
+                  default: "no"
+                  description: >-
+                    Optional bill-date ageing as of to_date. Defaults are 0-30, 30-60,
+                    60-90, 90-120, 120-150, 150-180 and 180+ days. Lower bound included,
+                    upper excluded; day 30 belongs to 30-60, day 180 to 180+.
+                    Calculated from matching remaining pending amounts in SQLite without a Tally read.
+                to_date:
+                  type: string
+                  format: date
+                  description: As-of date between 1900 and 2099; defaults to today's UTC date.
+            example:
+              company_id: "02"
+              group: Karnataka Salesman
+              referece: PGR
+              to_date: "2026-12-02"
+              apply_ageing: "yes"
+      responses:
+        "200":
+          description: >-
+            Standard success envelope with data containing company_id, company,
+            group, referece, includes_subgroups=true, groups for matching paths,
+            as_of_date, scanned_ledger_count for all descendant ledgers, ledger_count
+            for matching ledgers, bill_count, bills_complete=true, ledgers,
+            total_debit_balance, total_credit_balance, total, total_direction,
+            totals_scope=matching_bills, source=local_sqlite, last_synced_at, opening_bills_synced_at, sync_status and is_stale. Each ledger includes ledger_name,
+            dealer_code, parent_group, group_path, bills, bill_count,
+            total and total_direction. Each bill includes reference, date, nullable
+            due_date, amount, direction, pending_amount and pending_amount_direction.
+            No pagination or continuation fields. No matches returns empty lists,
+            zero totals and null direction. With apply_ageing=yes each bill adds
+            age_days and ageing_bucket. Each ledger and the report add ageing with
+            basis=bill_date, as_of_date, boundary_rule=from_inclusive_to_exclusive,
+            and seven buckets including zeros. Bucket fields are label, from_days,
+            to_days (0 means unbounded in the final bucket), bill_count,
+            total_debit_balance, total_credit_balance, total and total_direction.
+            Age uses the original bill date, not due date. With no or omitted,
+            ageing fields are absent and existing report fields are unchanged.
+        "400":
+          description: Invalid inputs, reference aliases, apply_ageing value or pagination fields.
+        "401":
+          description: Missing or invalid client credentials.
+        "404":
+          description: Company not owned or group not found.
+        "409":
+          description: Missing cached hierarchy/opening references, date outside saved period, ambiguous/cyclic hierarchy, invalid bill date for ageing or old Connector.
+        "502":
+          description: Invalid or missing Connector cache result. No partial successful report.
+        "503":
+          description: Connector unavailable or no complete synced company snapshot.
+        "504":
+          description: Request timeout; poll status when request_id is returned.
+  /api/v1/outstanding/byGroup/pdf:
+    post:
+      tags: [Outstanding]
+      operationId: getOutstandingByGroupPdf
+      summary: Download the complete cached group Outstanding as a PDF
+      description: >-
+        Uses the same company/group/referece/to_date/apply_ageing payload and
+        cache-only lookup as POST /outstanding/byGroup. Returns each matching
+        ledger's pending bills, original opening and pending amounts, due dates,
+        ledger totals and complete report totals. Ledgers are grouped by their
+        immediate parent group, with each parent subtotal and a complete report
+        total. With apply_ageing=yes, the seven default ageing slabs appear as
+        separate amount columns on report/ledger summaries and bill details.
+        Each bill's pending amount appears in exactly one ageing column.
+        Parent subtotals net Dr/Cr amounts separately in every ageing column.
+        No pagination. Tally may be closed; the Connector must be online and the
+        published snapshot must have complete group hierarchy and bill references.
+        Uses the Ledger Statement PDF font, A4 landscape print renderer and page numbering.
+      security:
+        - clientId: []
+          clientApiKey: []
+      requestBody:
+        $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/requestBody"
+      responses:
+        "200":
+          description: PDF attachment; Cache-Control no-store. Filename includes group and as-of date.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/400"
+        "401":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/401"
+        "404":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/404"
+        "409":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/409"
+        "502":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/502"
+        "503":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/503"
+        "504":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/504"
+  /api/v1/outstanding/byGroup/{requestId}/status:
+    get:
+      tags: [Outstanding]
+      operationId: getOutstandingByGroupStatus
+      summary: Read the client-scoped complete group Outstanding job
+      security:
+        - clientId: []
+          clientApiKey: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Succeeded includes outstanding with the complete matching report; failed includes error.
+        "401":
+          description: Missing or invalid credentials.
+        "404":
+          description: Job missing, wrong client or not a group bills job.
+  /api/v1/outstanding/byGroup/bills:
+    post:
+      tags: [Outstanding]
+      operationId: getOutstandingHierarchyBills
+      deprecated: true
+      summary: Alias of POST /outstanding/byGroup; returns a complete report without pagination
+      security:
+        - clientId: []
+          clientApiKey: []
+      requestBody:
+        $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/requestBody"
+      responses:
+        "200":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup/post/responses/200"
+  /api/v1/outstanding/byGroup/bills/{requestId}/status:
+    get:
+      tags: [Outstanding]
+      operationId: getOutstandingHierarchyBillsStatus
+      deprecated: true
+      summary: Alias of group Outstanding status
+      security:
+        - clientId: []
+          clientApiKey: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          $ref: "#/paths/~1api~1v1~1outstanding~1byGroup~1{requestId}~1status/get/responses/200"
   /api/v1/ledgers/create:
     post:
       tags: [Ledger Creation]

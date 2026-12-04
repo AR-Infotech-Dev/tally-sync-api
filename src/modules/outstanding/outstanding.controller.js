@@ -3,9 +3,16 @@ import {
   requestOutstanding,
   requestOutstandingTotal,
   readOutstanding,
+  requestOutstandingHierarchyBills,
+  readOutstandingHierarchyBills,
 } from "./outstanding.service.js";
-import { validateOutstanding, validateOutstandingTotal } from "./outstanding.validator.js";
+import {
+  validateOutstanding,
+  validateOutstandingTotal,
+  validateOutstandingHierarchyBills,
+} from "./outstanding.validator.js";
 import { generateOutstandingPdf } from "./outstanding-pdf.service.js";
+import { generateOutstandingGroupPdf, outstandingGroupPdfFilename } from "./outstanding-group-pdf.service.js";
 
 const handlers = createReportHandlers({
   label: "Outstanding",
@@ -36,5 +43,21 @@ export const getOutstanding = createReportHandlers({
   missingJobStatus: 502,
 }).json;
 export const getOutstandingTotal = getOutstanding;
+const hierarchyHandlers = createReportHandlers({
+  label: "Dynamic group bills",
+  validate: validateOutstandingHierarchyBills,
+  request: requestOutstandingHierarchyBills,
+  read: readOutstandingHierarchyBills,
+  resultKey: "outstanding",
+  generatePdf: generateOutstandingGroupPdf,
+  filename: outstandingGroupPdfFilename,
+  missingJobCode: 2012,
+  missingJobStatus: 502,
+  messages: { success: "Matching group bill-wise Outstanding retrieved from the synced local cache." },
+});
+export const getOutstandingByGroup = hierarchyHandlers.json;
+export const getOutstandingByGroupPdf = hierarchyHandlers.pdf;
+export const getOutstandingHierarchyBills = hierarchyHandlers.json;
+export const getOutstandingHierarchyBillsStatus = hierarchyHandlers.status;
 export const getOutstandingPdf = handlers.pdf;
 export const getOutstandingStatus = handlers.status;

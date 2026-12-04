@@ -152,6 +152,8 @@ test("Report and lookup dispatch preserve cached versus live Tally requirements"
     "outstanding",
     "stock_item_movement",
     "item_sales",
+    "stock_summary",
+    "stock_item_statement",
   ]) {
     assert.deepEqual(connectorJobSignal({ request_id: "R", transaction_type: type }), {
       event: SOCKET_EVENTS.ledgerStatementFetch,
@@ -167,7 +169,7 @@ test("Report and lookup dispatch preserve cached versus live Tally requirements"
       event: SOCKET_EVENTS.salesOrderFetch,
       payload: { request_id: "R" },
     });
-  assert.equal(Object.keys(connectorJobTypes).length, 17);
+  assert.equal(Object.keys(connectorJobTypes).length, 19);
   assert.equal(getConnectorJobType(), connectorJobTypes.sales_order);
   for (const type of ["unknown", "toString", "__proto__"])
     assert.throws(() => getConnectorJobType(type), /Unsupported/);

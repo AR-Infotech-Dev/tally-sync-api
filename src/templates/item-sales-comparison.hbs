@@ -170,10 +170,7 @@
     }
 
     .dealer-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 3px 0;
+      padding: 4px 0;
       border-bottom: 1px dotted #e2e8f0;
     }
 
@@ -191,10 +188,23 @@
     }
 
     .dealer-qty {
-      flex: 0 0 auto;
       color: #0f766e;
       font-weight: 700;
-      text-align: right;
+    }
+
+    .dealer-values {
+      display: flex;
+      justify-content: space-between;
+      gap: 5px;
+      margin-top: 2px;
+      color: #475569;
+      font-size: 8px;
+    }
+
+    .dealer-voucher {
+      margin-top: 2px;
+      color: #94a3b8;
+      font-size: 7px;
     }
 
     .no-dealers {
@@ -235,8 +245,11 @@
 <body>
   <header class="report-header">
     <div>
-      <h1>Item Sales Comparison</h1>
-      <p class="subtitle">{{comparison_type_label}}</p>
+      <h1>Item Sales Comparison <span>{{comparison_type_label}}</span></h1>
+      {{#if stock_item_label}}
+      <h1 style="font-size: 1.25rem; margin-bottom: 0.5rem;color: #64748b;">{{stock_item_label}}</h1>
+      {{/if}}
+      {{!-- <p class="subtitle">{{comparison_type_label}}</p> --}}
     </div>
   </header>
 
@@ -257,9 +270,6 @@
     {{/each}}
   </div>
 
-  {{#if stock_item_label}}
-  <p class="notes">Stock Item Name: <strong>{{stock_item_label}}</strong></p>
-  {{/if}}
   {{#each warnings}}
   <p class="notes warning">{{this}}</p>
   {{/each}}
@@ -275,29 +285,36 @@
     <table>
       <thead>
         <tr>
-          <th class="item-cell">Stock Item Name</th>
-          <th class="year-cell">{{company_a_label}} · Dealer and Qty</th>
-          <th class="year-cell">{{company_b_label}} · Dealer and Qty</th>
-          <th class="delta-cell">Qty Δ</th>
-          <th class="delta-cell">Value Δ</th>
+          {{!-- <th class="item-cell">Stock Item Name</th> --}}
+          <th class="year-cell">{{company_a_label}}</th>
+          <th class="year-cell">{{company_b_label}}</th>
+          {{!-- <th class="delta-cell">Qty Δ</th> --}}
+          {{!-- <th class="delta-cell">Value Δ</th> --}}
         </tr>
       </thead>
       <tbody>
         {{#each rows}}
         <tr class="comparison-row">
-          <td>
+          {{!-- <td>
             <div class="item-name">{{stock_item}}</div>
-          </td>
+          </td> --}}
           <td>
-            {{#if dealers_a.length}}
-            {{#each dealers_a}}
+            {{#if sales_lines_a.length}}
+            {{#each sales_lines_a}}
             <div class="dealer-row">
               <span class="dealer-name">{{name}}
                 {{#if dealer_code}}
                 <span class="dealer-code">({{dealer_code}})</span>
                 {{/if}}
               </span>
-              <span class="dealer-qty">{{qty_label}} {{unit}}</span>
+              <div class="dealer-values">
+                <span class="dealer-qty">{{qty_label}} {{unit}}</span>
+                <span>Rate: {{rate_label}}</span>
+                <span>Value: {{value_label}}</span>
+              </div>
+              {{#if voucher_label}}
+              <div class="dealer-voucher">{{voucher_label}}</div>
+              {{/if}}
             </div>
             {{/each}}
             {{else}}
@@ -305,30 +322,37 @@
             {{/if}}
           </td>
           <td>
-            {{#if dealers_b.length}}
-            {{#each dealers_b}}
+            {{#if sales_lines_b.length}}
+            {{#each sales_lines_b}}
             <div class="dealer-row">
               <span class="dealer-name">{{name}}
                 {{#if dealer_code}}
                 <span class="dealer-code">({{dealer_code}})</span>
                 {{/if}}
               </span>
-              <span class="dealer-qty">{{qty_label}} {{unit}}</span>
+              <div class="dealer-values">
+                <span class="dealer-qty">{{qty_label}} {{unit}}</span>
+                <span>Rate: {{rate_label}}</span>
+                <span>Value: {{value_label}}</span>
+              </div>
+              {{#if voucher_label}}
+              <div class="dealer-voucher">{{voucher_label}}</div>
+              {{/if}}
             </div>
             {{/each}}
             {{else}}
             <span class="no-dealers">No dealer details</span>
             {{/if}}
           </td>
-          <td class="delta-cell delta">{{quantity_delta}}</td>
-          <td class="delta-cell delta">{{amount_delta}}</td>
+          {{!-- <td class="delta-cell delta">{{quantity_delta}}</td> --}}
+          {{!-- <td class="delta-cell delta">{{amount_delta}}</td> --}}
         </tr>
         <tr class="totals">
-          <td>Total sales quantity</td>
+          {{!-- <td>Total sales quantity</td> --}}
           <td class="text-right">{{quantity_a}} {{unit_a}}</td>
           <td class="text-right">{{quantity_b}} {{unit_b}}</td>
-          <td></td>
-          <td class="text-right">{{total_delta}}</td>
+          {{!-- <td></td> --}}
+          {{!-- <td class="text-right">{{total_delta}}</td> --}}
         </tr>
         {{else}}
         <tr>
@@ -336,11 +360,11 @@
         </tr>
         {{/each}}
         <tr class="totals">
-          <td>Total sales value</td>
+          {{!-- <td>Total sales value</td> --}}
           <td class="text-right">{{total_a}} </td>
           <td class="text-right">{{total_b}}</td>
-          <td></td>
-          <td class="text-right">{{total_delta}}</td>
+          {{!-- <td></td> --}}
+          {{!-- <td class="text-right">{{total_delta}}</td> --}}
         </tr>
       </tbody>
     </table>
