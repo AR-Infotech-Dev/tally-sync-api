@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{stock_item}} - Stock Item Register</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #111; font-family: Report-latin, Report-devanagari, Arial, sans-serif; font-size: 9px; line-height: 1.25; }
+    .company-header { text-align: center; margin: 0 0 16px; }
+    .company-name { font-size: 15px; font-weight: 700; }
+    .company-info { font-size: 10px; }
+    .register-heading { margin-top: 8px; font-size: 14px; font-weight: 700; }
+    .item-name { font-size: 12px; font-weight: 700; }
+    .period { margin-top: 3px; font-size: 10px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    th, td { padding: 3px 4px; vertical-align: top; border-bottom: 1px solid #777; }
+    thead th { border-top: 1px solid #777; text-align: center; font-weight: 700; }
+    tbody td { border-bottom: 0; }
+    .group-start { border-left: 1px solid #999; }
+    .align-right { text-align: right; white-space: nowrap; }
+    .center { text-align: center; }
+    .particular { font-weight: 700; }
+    .narration { color: #666; font-size: 8px; font-weight: 400; }
+    .muted { color: #666; font-weight: 400; }
+    .opening-row td { padding-top: 5px; padding-bottom: 5px; }
+    tfoot td { border-top: 1px solid #777; border-bottom: 1px solid #777; font-weight: 700; }
+    .total-label { text-align: right; }
+  </style>
+</head>
+<body>
+  <header class="company-header">
+    <div class="company-name">{{company}}</div>
+    {{#if address_display}}<div class="company-info">{{address_display}}</div>{{/if}}
+    {{#if pincode}}<div class="company-info">{{pincode}}</div>{{/if}}
+    {{#if phone}}<div class="company-info">Contact : {{phone}}</div>{{/if}}
+    {{#if email}}<div class="company-info">E-Mail : {{email}}</div>{{/if}}
+    <div class="register-heading">{{stock_item}}</div>
+    <div>Stock Item Register</div>
+    <div class="period">{{from_date}} to {{to_date}}</div>
+    <div class="muted">{{format_label}}</div>
+  </header>
+
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2" style="width:8%">Date</th>
+        <th rowspan="2" style="width:21%">Particulars</th>
+        <th rowspan="2" style="width:10%">Vch Type</th>
+        {{#if showVoucherNo}}
+        <th rowspan="2" style="width:7%">Vch No.</th>
+        {{/if}}
+        <th colspan="2" class="group-start" style="width:18%">Inwards</th>
+        <th colspan="2" class="group-start" style="width:18%">Outwards</th>
+        <th colspan="2" class="group-start" style="width:18%">Closing</th>
+      </tr>
+      <tr>
+        <th class="group-start">Quantity</th><th>Value</th>
+        <th class="group-start">Quantity</th><th>Value</th>
+        <th class="group-start">Quantity</th><th>Value</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="opening-row">
+        <td>{{from_date}}</td><td class="particular">Opening Balance</td><td></td>
+        {{#if showVoucherNo}}<td></td>{{/if}}
+        <td class="group-start">{{opening_quantity_display}}</td><td class="align-right">{{opening_value_display}}</td>
+        <td class="group-start"></td><td></td>
+        <td class="group-start">{{opening_quantity_display}}</td><td class="align-right">{{opening_value_display}}</td>
+      </tr>
+      {{#each entries}}
+      <tr {{#if stripe}}style="background:#f1f5fa"{{/if}}>
+        <td>{{date}}</td>
+        <td><span class="particular">{{party_display}}</span>{{#if narration_display}}<br /><span class="narration">{{narration_display}}</span>{{/if}}</td>
+        <td>{{voucher_type}}</td>
+        {{#if @root.showVoucherNo}}
+        <td>{{voucher_no}}</td>
+        {{/if}}
+        <td class="group-start">{{inward_quantity_display}}</td><td class="align-right">{{inward_value_display}}</td>
+        <td class="group-start">{{outward_quantity_display}}</td><td class="align-right">{{outward_value_display}}</td>
+        <td class="group-start">{{closing_quantity_display}}</td><td class="align-right">{{closing_value_display}}</td>
+      </tr>
+      {{/each}}
+    </tbody>
+    <tfoot>
+      <tr>
+        {{#if showVoucherNo}}
+        <td colspan="4" class="total-label">Totals as per 'Default' valuation :</td>
+        {{else}}
+        <td colspan="3" class="total-label">Totals as per 'Default' valuation :</td>
+        {{/if}}
+        <td class="group-start">{{inward_quantity_display}}</td><td class="align-right">{{inward_value_display}}</td>
+        <td class="group-start">{{outward_quantity_display}}</td><td class="align-right">{{outward_value_display}}</td>
+        <td class="group-start">{{closing_quantity_display}}</td><td class="align-right">{{closing_value_display}}</td>
+      </tr>
+    </tfoot>
+  </table>
+</body>
+</html>

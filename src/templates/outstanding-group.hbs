@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Outstanding - {{group}}</title>
+  <style>
+    html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: Report-latin, Report-devanagari, sans-serif; font-size: 14px; line-height: 1.3; color: #111; margin: 0; }
+    h1 { font-size: 20px; margin: 0 0 3px; }
+    h2 { font-size: 16px; margin: 14px 0 4px; break-after: avoid; }
+    p { margin: 0 0 3px; overflow-wrap: anywhere; }
+    .report-heading { text-align: center; margin-bottom: 12px; }
+    .muted, .note { color: #666; font-size: 12px; }
+    .stale { color: #8d5900; background: #fff5df; padding: 4px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    th, td { padding: 4px 5px; vertical-align: top; overflow-wrap: anywhere; text-align: left; }
+    .number { text-align: right; white-space: nowrap; }
+    .date { white-space: nowrap; }
+    .bill-table { font-size: 12px; }
+    .bill-table.aged { font-size: 11px; }
+    .ledger-heading { font-size: 14px; padding: 7px 5px; }
+    .ledger-path { font-size: 11px; font-weight: 400; color: #666; margin-top: 3px; }
+    .columns th { font-weight: 400; border-top: 1px solid #444; border-bottom: 1px solid #444; }
+    .totals td { border-top: 1px solid #444; font-weight: 700; }
+    .ageing-table { font-size: 12px; }
+    .ageing-table.compact { font-size: 11px; }
+    .ageing-table caption { text-align: left; font-weight: 700; margin-bottom: 4px; }
+    .empty { text-align: center; color: #666; padding: 14px 0; }
+    .parent-table { font-size: 12px; }
+    .parent-table.aged, .bill-table.aged { table-layout: fixed; }
+    .parent-table.aged .particulars-col { width: 25%; }
+    .parent-table.aged .age-col { width: 9%; }
+    .parent-table.aged .pending-col { width: 12%; }
+    .bill-table.aged .date-col { width: 7%; }
+    .bill-table.aged .reference-col { width: 20%; }
+    .bill-table.aged .pending-col { width: 10%; }
+    .bill-table.aged .age-col { width: 9%; }
+    .bill-table.aged .number, .parent-table.aged .number { white-space: normal; overflow-wrap: anywhere; }
+    .parent-heading { font-size: 15px; padding: 8px 5px; }
+    .parent-subtotal { background-color: #f1f5fa; }
+    .bill-note { font-size: 10px; color: #666; margin-top: 2px; }
+    .group-debit-credit { text-align: right; font-size: 11px; margin-top: -8px; }
+    .net-total { text-align: right; font-weight: 700; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="report-heading">
+    <h1>{{company}}</h1>
+    {{#each company_address}}<p>{{this}}</p>{{/each}}
+    {{#if company_email}}<p>E-Mail: {{company_email}}</p>{{/if}}
+    <p><strong>{{group}}</strong></p>
+    <p>Group Outstanding - Pending Bills</p>
+    <p>As on {{as_of_date}}</p>
+    <p>Reference filter: <strong>{{reference_filter}}</strong></p>
+    <p class="muted">Company ID: {{company_id}} | {{ledger_count}} ledgers | {{bill_count}} pending bills</p>
+  </div>
+  {{#if is_stale}}<p class="stale">Cached data - latest Tally changes may not be included.</p>{{/if}}
+  {{#if is_syncing}}<p class="note">Sync in progress. This report uses the last complete saved snapshot.</p>{{/if}}
+
+  <h2>Outstanding Summary</h2>
+  <table class="ageing-table">
+    <thead><tr class="columns"><th>Scope</th><th class="number">Debit</th><th class="number">Credit</th><th class="number">Net Outstanding</th></tr></thead>
+    <tbody><tr><td>Matching pending bills</td><td class="number">{{total_debit_display}}</td><td class="number">{{total_credit_display}}</td><td class="number"><strong>{{total_display}}</strong></td></tr></tbody>
+  </table>
+
+  {{#if has_ageing}}
+  <h2>Bill-date Ageing</h2>
+  <p class="note">Age is measured from Bill Date to {{as_of_date}}. Bills aged exactly 30 days appear in 30-60; 180 days and above appear in 180+.</p>
+  <table class="parent-table aged">
+    <colgroup><col class="particulars-col" />{{#each ageing_buckets}}<col class="age-col" />{{/each}}<col class="pending-col" /></colgroup>
+    <thead><tr class="columns"><th>Scope / Age (days)</th>{{#each ageing_buckets}}<th class="number">{{label}}</th>{{/each}}<th class="number">Outstanding</th></tr></thead>
+    <tbody><tr class="totals"><td>All matching pending bills</td>{{#each ageing_buckets}}<td class="number">{{total_display}}</td>{{/each}}<td class="number">{{total_display}}</td></tr></tbody>
+  </table>
+  {{/if}}
+
+  <h2>Outstanding by Parent Group</h2>
+  {{#each parent_groups}}
+  <table class="parent-table {{#if @root.has_ageing}}aged{{/if}}">
+    {{#if @root.has_ageing}}<colgroup><col class="particulars-col" />{{#each @root.ageing_buckets}}<col class="age-col" />{{/each}}<col class="pending-col" /></colgroup>{{/if}}
+    <thead>
+      <tr><th colspan="{{@root.summary_column_count}}" class="parent-heading">Parent Group: {{parent_group}}<p class="ledger-path">{{group_path}}</p></th></tr>
+      <tr class="columns"><th>Ledger / Dealer Code</th>{{#if @root.has_ageing}}{{#each @root.ageing_buckets}}<th class="number">{{label}}</th>{{/each}}{{/if}}<th class="number">Outstanding</th></tr>
+    </thead>
+    <tbody>
+      {{#each ledgers}}
+      <tr><td>{{ledger_name}}{{#if dealer_code}} ({{dealer_code}}){{/if}}</td>{{#if @root.has_ageing}}{{#each ageing_buckets}}<td class="number">{{total_display}}</td>{{/each}}{{/if}}<td class="number"><strong>{{total_display}}</strong></td></tr>
+      {{/each}}
+      <tr class="totals parent-subtotal"><td>Parent Subtotal ({{ledger_count}} ledgers, {{bill_count}} bills)</td>{{#if @root.has_ageing}}{{#each ageing_buckets}}<td class="number">{{total_display}}</td>{{/each}}{{/if}}<td class="number">{{total_display}}</td></tr>
+    </tbody>
+  </table>
+  <p class="group-debit-credit">Parent debit: {{debit_display}} | Parent credit: {{credit_display}} | Net: {{total_display}}</p>
+  {{else}}
+  <p class="empty">No matching pending bills as of {{as_of_date}}.</p>
+  {{/each}}
+  <p class="net-total">Total Outstanding: {{total_display}}</p>
+  <p class="note">Amounts in company base currency. Totals cover only matching pending bills.</p>
+  <p class="note">Source: synced local cache | Last successful sync: {{last_synced_at}}</p>
+</body>
+</html>
