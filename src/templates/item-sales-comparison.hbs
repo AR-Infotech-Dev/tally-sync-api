@@ -246,6 +246,7 @@
   <header class="report-header">
     <div>
       <h1>Item Sales Comparison <span>{{comparison_type_label}}</span></h1>
+      <p class="subtitle">{{scope_label}}{{#if dealer_code}} · Dealer Code: {{dealer_code}}{{/if}}</p>
       {{#if stock_item_label}}
       <h1 style="font-size: 1.25rem; margin-bottom: 0.5rem;color: #64748b;">{{stock_item_label}}</h1>
       {{/if}}
@@ -258,6 +259,7 @@
     <div class="company-card">
       <span class="fy-tag">{{financial_year}}</span>
       <div class="company-name">{{company_name}}</div>
+      {{#if ledger_name}}<div class="company-period">Ledger: {{ledger_name}}</div>{{/if}}
       <div class="company-period">Synced: {{synced_from_date}} to {{synced_to_date}}</div>
       <div class="company-period">Report: {{from_date}} to {{to_date}} · Currency:
         {{#if currency}}

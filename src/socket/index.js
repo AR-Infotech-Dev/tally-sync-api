@@ -6,6 +6,9 @@ import { recordConsoleLog } from "../modules/console/consoleLog.store.js";
 let io = null;
 export const initSocket = (server) => {
   io = new Server(server, {
+    // Complete cached group/master reports can exceed the default 1 MB frame.
+    // Keep a bounded payload below MongoDB's document limit.
+    maxHttpBufferSize: 8 * 1024 * 1024,
     cors: {
       origin: "*",
       methods: ["GET", "POST"],

@@ -88,7 +88,7 @@ export function connectorJobNeedsTally(request, { syncing = false } = {}) {
   if (syncing) return false; // Foreground Connector job performs the live validation.
   // Ledger lists can use an already verified Connector snapshot while Tally
   // is occupied by sync. Other master catalogs still require a live export.
-  if (type === "master_data" && request.lookup?.catalog === "ledgers") return false;
+  if (type === "master_data" && ["ledgers", "stock_items", "voucher_types", "godowns"].includes(request.lookup?.catalog)) return false;
   return config.requireTally;
 }
 

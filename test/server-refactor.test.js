@@ -175,18 +175,14 @@ test("Report and lookup dispatch preserve cached versus live Tally requirements"
     assert.throws(() => getConnectorJobType(type), /Unsupported/);
 });
 
-test("ledger catalogs skip live-Tally preflight while other catalogs and writes retain it", () => {
+test("saved master catalogs skip live-Tally preflight while stock availability and writes retain it", () => {
   assert.equal(
     connectorJobNeedsTally({ transaction_type: "master_data", lookup: { catalog: "ledgers" } }),
     false,
   );
-  for (const catalog of [
-    "stock_items",
-    "stock_availability",
-    "godowns",
-    "voucher_types",
-    "unknown",
-  ])
+  for (const catalog of ["stock_items", "godowns", "voucher_types"])
+    assert.equal(connectorJobNeedsTally({ transaction_type: "master_data", lookup: { catalog } }), false);
+  for (const catalog of ["stock_availability", "unknown"])
     assert.equal(
       connectorJobNeedsTally({ transaction_type: "master_data", lookup: { catalog } }),
       true,

@@ -1,7 +1,7 @@
 import { validateReportDates } from "../../shared/utils/dateValidation.js";
 import { isCompanySequence } from "../companies/company-sequence.model.js";
 
-export function validateItemSalesComparison (body) {
+export function validateItemSalesComparison(body) {
   if (!body || typeof body !== "object" || Array.isArray(body))
     return [{ field: "body", message: "A JSON object is required." }];
   const errors = [];
@@ -48,7 +48,7 @@ export function validateItemSalesComparison (body) {
           typeof period.company_id !== "string" ||
           !Array.isArray(body.company_ids) ||
           !body.company_ids.some(
-            id => typeof id === "string" && id.trim() === period.company_id.trim(),
+            (id) => typeof id === "string" && id.trim() === period.company_id.trim(),
           )
         )
           errors.push({
@@ -57,7 +57,7 @@ export function validateItemSalesComparison (body) {
           });
         else ids.push(period.company_id.trim());
         errors.push(
-          ...validateReportDates(period).map(error => ({
+          ...validateReportDates(period).map((error) => ({
             ...error,
             field: prefix + "." + error.field,
           })),
@@ -80,6 +80,15 @@ export function validateItemSalesComparison (body) {
   }
   if (body.match_by !== undefined && body.match_by !== "item_code")
     errors.push({ field: "match_by", message: "Item Sales Comparison matches by item_code." });
+  if (body.type !== undefined && !["item-wise", "ledger-wise"].includes(body.type))
+    errors.push({ field: "type", message: "Use item-wise or ledger-wise." });
+  if (body.type === "ledger-wise" && body.dealer_code === undefined)
+    errors.push({
+      field: "dealer_code",
+      message: "dealer_code is required for ledger-wise comparison.",
+    });
+  if (body.dealer_code !== undefined && body.type !== "ledger-wise")
+    errors.push({ field: "dealer_code", message: "Use dealer_code with type ledger-wise." });
   if (body.sales_basis !== undefined && !["net", "gross"].includes(body.sales_basis))
     errors.push({ field: "sales_basis", message: "Use net or gross." });
   if (
@@ -87,7 +96,7 @@ export function validateItemSalesComparison (body) {
     !["year-wise", "month-wise"].includes(body.comparison_type)
   )
     errors.push({ field: "comparison_type", message: "Use year-wise or month-wise." });
-  for (const field of ["item_code", "stock_item"])
+  for (const field of ["item_code", "stock_item", "dealer_code"])
     if (
       body[field] !== undefined &&
       (typeof body[field] !== "string" ||
@@ -98,8 +107,12 @@ export function validateItemSalesComparison (body) {
       errors.push({
         field,
         message: `Use a non-empty ${
-          field === "item_code" ? "Item Code" : "Stock Item Name"
-        } up to 500 characters, or omit the selector for all stock items.`,
+          field === "item_code"
+            ? "Item Code"
+            : field === "dealer_code"
+              ? "Dealer Code"
+              : "Stock Item Name"
+        } up to 500 characters${field === "dealer_code" ? "." : ", or omit the selector for all stock items."}`,
       });
   if (body.item_code !== undefined && body.stock_item !== undefined)
     for (const field of ["item_code", "stock_item"])
@@ -114,6 +127,8 @@ export function validateItemSalesComparison (body) {
     "stock_item",
     "company_periods",
     "comparison_type",
+    "type",
+    "dealer_code",
   ]);
   for (const key of Object.keys(body))
     if (!allowed.has(key)) errors.push({ field: key, message: "Unsupported comparison field." });

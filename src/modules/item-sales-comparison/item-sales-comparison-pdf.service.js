@@ -9,22 +9,21 @@ const change = (value, decimals = 2) => {
   if (Number(value) === 0) return "No change";
   return `${value < 0 ? "Decrease" : "Increase"} ${number(Math.abs(value), decimals)}`;
 };
-const dealersForPdf = dealers =>
-  (dealers || []).map(dealer => ({
+const dealersForPdf = (dealers) =>
+  (dealers || []).map((dealer) => ({
     ...dealer,
-    qty_label:
-      dealer.qty === null ? "Unavailable" : number(dealer.qty, 9),
+    qty_label: dealer.qty === null ? "Unavailable" : number(dealer.qty, 9),
   }));
 const salesLinesForPdf = (lines, dealers) => {
   if (Array.isArray(lines) && lines.length)
-    return lines.map(line => ({
+    return lines.map((line) => ({
       ...line,
       qty_label: line.qty === null ? "Unavailable" : number(line.qty, 9),
       rate_label: line.rate || "-",
       value_label: number(line.value),
       voucher_label: [line.voucher_date, line.voucher_no].filter(Boolean).join(" · "),
     }));
-  return dealersForPdf(dealers).map(dealer => ({
+  return dealersForPdf(dealers).map((dealer) => ({
     ...dealer,
     rate_label: "-",
     value_label: "-",
@@ -78,6 +77,7 @@ export function buildItemSalesComparisonPdfData(report) {
     company_a: report.companies[0].company_name,
     company_b: report.companies[1].company_name,
     comparison_type_label: monthly ? "Month-wise" : "Year-wise",
+    scope_label: report.type === "ledger-wise" ? "Ledger-wise" : "Item-wise",
     is_monthly: monthly,
     sections: monthly
       ? report.months.map((month) => comparisonSection(month, month.label))

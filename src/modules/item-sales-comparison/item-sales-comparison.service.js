@@ -7,7 +7,7 @@ import {
 } from "./item-sales-comparison.utils.js";
 import { comparisonPeriods } from "./item-sales-comparison.periods.js";
 
-export function createItemSalesComparisonRequester ({
+export function createItemSalesComparisonRequester({
   requestReport = requestConnectorReport,
   resolveCompany = resolveRequestCompany,
 } = {}) {
@@ -25,10 +25,12 @@ export function createItemSalesComparisonRequester ({
       if (shouldStop()) return { disconnected: true };
       const lookup = {
         company_id: target.company_id,
-        ...periods.find(period => period.company_id === target.company_id),
+        ...periods.find((period) => period.company_id === target.company_id),
         match_by: comparisonMatchBy(input),
         sales_basis: input.sales_basis || "gross",
         comparison_type: input.comparison_type || "year-wise",
+        type: input.type || "item-wise",
+        ...(input.type === "ledger-wise" ? { dealer_code: input.dealer_code.trim() } : {}),
         ...(input.item_code !== undefined ? { item_code: input.item_code.trim() } : {}),
         ...(input.stock_item !== undefined ? { stock_item: input.stock_item.trim() } : {}),
       };
