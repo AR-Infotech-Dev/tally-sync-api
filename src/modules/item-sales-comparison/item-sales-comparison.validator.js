@@ -78,8 +78,19 @@ export function validateItemSalesComparison(body) {
         });
     }
   }
-  if (body.match_by !== undefined && body.match_by !== "item_code")
-    errors.push({ field: "match_by", message: "Item Sales Comparison matches by item_code." });
+  if (
+    body.match_by !== undefined &&
+    !(body.type === "ledger-wise" ? ["item_code", "stock_item"] : ["item_code"]).includes(
+      body.match_by,
+    )
+  )
+    errors.push({
+      field: "match_by",
+      message:
+        body.type === "ledger-wise"
+          ? "Ledger-wise comparison matches by stock_item; omit match_by or use stock_item."
+          : "Item Sales Comparison matches by item_code.",
+    });
   if (body.type !== undefined && !["item-wise", "ledger-wise"].includes(body.type))
     errors.push({ field: "type", message: "Use item-wise or ledger-wise." });
   if (body.type === "ledger-wise" && body.dealer_code === undefined)

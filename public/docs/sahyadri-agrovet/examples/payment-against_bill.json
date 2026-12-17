@@ -1,0 +1,20 @@
+{
+  "idempotency_key": "SA-PAY-20261123-002",
+  "destination": {
+    "company_id": "01"
+  },
+  "payment": {
+    "date": "2026-11-23",
+    "voucher_type": "Payment",
+    "voucher_number": "SA-PAY-002",
+    "party": {
+      "ledger_name": "Sample Agro Supplier"
+    },
+    "payment": {
+      "ledger_name": "Sample Bank"
+    },
+    "amount": 2500,
+    "bill_reference": "SUP-INV-015",
+    "bill_type": "Agst Ref"
+  }
+}

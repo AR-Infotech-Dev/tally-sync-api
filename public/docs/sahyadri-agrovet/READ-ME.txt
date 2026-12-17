@@ -1,0 +1,7 @@
+Sahyadri Agrovet API Documentation
+
+Open index.html in a browser. It works offline and has request examples, fields, status routes, responses, search, copy buttons and an OpenAPI download.
+
+Import sahyadri-agrovet.openapi.json into Postman or another OpenAPI client if needed. examples/ contains ten validated JSON request bodies. These are fictional examples; use your actual credentials, registered company ID, ledgers and item codes. No live customer transaction was performed.
+
+Scope: Sales, Receipt, Payment, Ledger Statement, Ledger creation and their saved status endpoints only.

@@ -1,0 +1,10 @@
+{
+  "idempotency_key": "SA-LEDGER-20261123-001",
+  "destination": {
+    "company_id": "01"
+  },
+  "ledger": {
+    "name": "Sample Agro Dealer",
+    "parent": "Sundry Debtors"
+  }
+}

@@ -22,7 +22,10 @@ const safeCents = (value) => {
   return value;
 };
 
-export const comparisonMatchBy = (input) => input.match_by || "item_code";
+// Dealer selection scopes the report; stock names identify its items even when
+// Tally has no Part No. Legacy match_by:item_code requests remain usable here.
+export const comparisonMatchBy = (input) =>
+  input.type === "ledger-wise" ? "stock_item" : input.match_by || "item_code";
 const financialYear = (report) => {
   const from = report?.synced_from_date;
   const to = report?.synced_to_date;

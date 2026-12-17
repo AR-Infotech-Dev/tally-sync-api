@@ -1,0 +1,16 @@
+{
+  "idempotency_key": "SA-REC-20261123-001",
+  "destination": {
+    "company_id": "01"
+  },
+  "receipt": {
+    "date": "2026-11-23",
+    "party": {
+      "dealer_code": "SA-D001"
+    },
+    "payment": {
+      "ledger_name": "Cash"
+    },
+    "amount": 5000
+  }
+}

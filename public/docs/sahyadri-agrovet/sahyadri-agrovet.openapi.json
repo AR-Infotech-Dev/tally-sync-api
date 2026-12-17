@@ -1,0 +1,2242 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Sahyadri Agrovet Tally API Documentation",
+    "version": "1.0.0",
+    "description": "Sahyadri Agrovet integration guide covering Sales, Receipt, Payment, Ledger Statement and Ledger creation only, with their saved status endpoints. Includes name based and code based requests, omitted fields, optional details and retry behavior. Examples are illustrative and must be replaced with actual registered company IDs and Tally masters."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Server"
+    },
+    {
+      "url": "https://sync.flowups.in",
+      "description": "Production Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Ledger Creation"
+    },
+    {
+      "name": "Sales Vouchers"
+    },
+    {
+      "name": "Receipt Vouchers"
+    },
+    {
+      "name": "Payment Vouchers"
+    },
+    {
+      "name": "Ledger Statements"
+    }
+  ],
+  "paths": {
+    "/api/v1/sales/push": {
+      "post": {
+        "tags": [
+          "Sales Vouchers"
+        ],
+        "summary": "Create a Sales Voucher in Tally and wait for the result",
+        "operationId": "pushSalesVoucher",
+        "description": "The Server queues the job and keeps this HTTP request open for the final Connector/Tally result (default 120 seconds). HTTP 200 confirms succeeded; HTTP 502 means Tally rejected it; HTTP 504 returns request_id when the wait expires, and the stored job may still finish. Read saved status before retrying. New imports require a responsive Connector and running Tally. Reuse idempotency_key only for the same transaction/payload. A completed duplicate returns duplicate: true. destination.company_id is required and must identify an open Tally company belonging to this client. Connector has no selected-company fallback. Provide sales_ledger on the voucher or every item. This standalone invoice does not link to an existing Sales Order.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesVoucherPush"
+              },
+              "examples": {
+                "by_codes": {
+                  "summary": "Code based sales with names and calculated fields omitted",
+                  "value": {
+                    "idempotency_key": "SA-SALES-20261123-001",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "sales": {
+                      "date": "2026-11-23",
+                      "party": {
+                        "dealer_code": "SA-D001"
+                      },
+                      "sales_ledger": "Sales",
+                      "items": [
+                        {
+                          "item_code": "000123",
+                          "quantity": 10,
+                          "unit": "Nos",
+                          "rate": 500
+                        }
+                      ]
+                    }
+                  }
+                },
+                "by_names": {
+                  "summary": "Name based sales without dealer_code or item_code",
+                  "value": {
+                    "idempotency_key": "SA-SALES-20261123-002",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "sales": {
+                      "date": "2026-11-23",
+                      "voucher_type": "Sales",
+                      "voucher_number": "SA-INV-002",
+                      "party": {
+                        "ledger_name": "Sample Agro Dealer"
+                      },
+                      "items": [
+                        {
+                          "stock_item": "Sample Agro Product",
+                          "quantity": 10,
+                          "unit": "Nos",
+                          "rate": 500,
+                          "amount": 5000,
+                          "sales_ledger": "Sales"
+                        }
+                      ],
+                      "total_amount": 5000
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sales Voucher accepted by Tally, including an already-completed duplicate.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Tally accepted the Sales Voucher.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "succeeded",
+                  "duplicate": false,
+                  "transaction_type": "sales_voucher",
+                  "voucher_number": "INV-1001",
+                  "submitted_voucher_number": "INV-1001",
+                  "tally_result": {
+                    "voucher_number": "INV-1001",
+                    "voucher_number_source": "tally"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PushResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/TallyRejected"
+          },
+          "503": {
+            "description": "Connector/Tally unavailable. error_code identifies CONNECTOR_NOT_CONNECTED, CONNECTOR_NOT_RESPONDING or TALLY_NOT_CONNECTED. No new job is queued after failed preflight; request_id is present if a disconnection occurred after acceptance.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 2013,
+                  "type": "SERVICE_UNAVAILABLE",
+                  "message": "Connector is not connected. Start the Connector and connect it to the Server.",
+                  "error_code": "CONNECTOR_NOT_CONNECTED"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Connector has not completed the job within the configured wait. Work may still finish; read status using request_id before retrying. Preflight failures instead return code 2015 with error_code TALLY_TIMEOUT or CONNECTOR_CHECK_TIMEOUT.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 2011,
+                  "type": "GATEWAY_TIMEOUT",
+                  "message": "The Connector has not returned a Tally result before the response timeout. The request remains queued or processing.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "queued"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/sales/{requestId}": {
+      "get": {
+        "tags": [
+          "Sales Vouchers"
+        ],
+        "summary": "Get Sales Voucher processing status",
+        "operationId": "getSalesVoucherStatus",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sales Voucher request and latest status.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Sales Voucher request retrieved.",
+                  "request_id": "49cfa49b-7331-4d12-84c1-bf3274efae70",
+                  "transaction_type": "sales_voucher",
+                  "status": "succeeded",
+                  "attempt_count": 1,
+                  "destination": {
+                    "company_id": "01"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Reads saved client-scoped status without contacting Tally. Available while Connector/Tally are offline. Terminal requests are retained 90 days by default; expired jobs return 404.",
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/receipts/push": {
+      "post": {
+        "tags": [
+          "Receipt Vouchers"
+        ],
+        "summary": "Create a Receipt Voucher in Tally and wait for the result",
+        "operationId": "pushReceiptVoucher",
+        "description": "The Server queues the job and keeps this HTTP request open for the final Connector/Tally result (default 120 seconds). HTTP 200 confirms succeeded; HTTP 502 means Tally rejected it; HTTP 504 returns request_id when the wait expires, and the stored job may still finish. Read saved status before retrying. New imports require a responsive Connector and running Tally. Reuse idempotency_key only for the same transaction/payload. A completed duplicate returns duplicate: true. destination.company_id is required and must identify an open Tally company belonging to this client. Connector has no selected-company fallback. A supplied bill_reference defaults bill_type to Agst Ref; without a reference, the receipt is On Account.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptVoucherPush"
+              },
+              "examples": {
+                "on_account": {
+                  "summary": "Dealer code receipt without ledger_name or bill references",
+                  "value": {
+                    "idempotency_key": "SA-REC-20261123-001",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "receipt": {
+                      "date": "2026-11-23",
+                      "party": {
+                        "dealer_code": "SA-D001"
+                      },
+                      "payment": {
+                        "ledger_name": "Cash"
+                      },
+                      "amount": 5000
+                    }
+                  }
+                },
+                "against_bill": {
+                  "summary": "Name based receipt against an existing sales bill",
+                  "value": {
+                    "idempotency_key": "SA-REC-20261123-002",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "receipt": {
+                      "date": "2026-11-23",
+                      "voucher_type": "Receipt",
+                      "voucher_number": "SA-REC-002",
+                      "party": {
+                        "ledger_name": "Sample Agro Dealer"
+                      },
+                      "payment": {
+                        "ledger_name": "Sample Bank"
+                      },
+                      "amount": 5000,
+                      "bill_reference": "SA-INV-002",
+                      "bill_type": "Agst Ref"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Receipt Voucher accepted by Tally, including an already-completed duplicate.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Tally accepted the Receipt Voucher.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "succeeded",
+                  "duplicate": false,
+                  "transaction_type": "receipt_voucher",
+                  "voucher_number": "REC-1001",
+                  "submitted_voucher_number": "REC-1001",
+                  "tally_result": {
+                    "voucher_number": "REC-1001",
+                    "voucher_number_source": "tally"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PushResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/TallyRejected"
+          },
+          "503": {
+            "description": "Connector/Tally unavailable. error_code identifies CONNECTOR_NOT_CONNECTED, CONNECTOR_NOT_RESPONDING or TALLY_NOT_CONNECTED. No new job is queued after failed preflight; request_id is present if a disconnection occurred after acceptance.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 2013,
+                  "type": "SERVICE_UNAVAILABLE",
+                  "message": "Connector is not connected. Start the Connector and connect it to the Server.",
+                  "error_code": "CONNECTOR_NOT_CONNECTED"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Connector has not completed the job within the configured wait. Work may still finish; read status using request_id before retrying. Preflight failures instead return code 2015 with error_code TALLY_TIMEOUT or CONNECTOR_CHECK_TIMEOUT.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 2011,
+                  "type": "GATEWAY_TIMEOUT",
+                  "message": "The Connector has not returned a Tally result before the response timeout. The request remains queued or processing.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "queued"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/receipts/{requestId}": {
+      "get": {
+        "tags": [
+          "Receipt Vouchers"
+        ],
+        "summary": "Get Receipt Voucher processing status",
+        "operationId": "getReceiptVoucherStatus",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipt Voucher request and latest status.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Receipt Voucher request retrieved.",
+                  "request_id": "f5cab14e-f031-4fb8-aeb3-5a17edc1d49f",
+                  "transaction_type": "receipt_voucher",
+                  "status": "succeeded",
+                  "attempt_count": 1,
+                  "destination": {
+                    "company_id": "01"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Reads saved client-scoped status without contacting Tally. Available while Connector/Tally are offline. Terminal requests are retained 90 days by default; expired jobs return 404.",
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/payments/push": {
+      "post": {
+        "tags": [
+          "Payment Vouchers"
+        ],
+        "operationId": "pushPaymentVoucher",
+        "summary": "Create a Payment Voucher in Tally and wait for the result",
+        "description": "Create a supplier Payment voucher. payment.party.dealer_code may replace payment.party.ledger_name. payment.payment.ledger_name is the cash/bank ledger and remains required. amount must be positive. With bill_reference supplied, bill_type defaults to Agst Ref; otherwise On Account. Requires an online Connector, open registered company and responsive Tally. Waits for completion; HTTP 504 does not prove failure. Read saved status before retrying.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentVoucherPush"
+              },
+              "examples": {
+                "on_account": {
+                  "summary": "Dealer code payment without party ledger_name or bill references",
+                  "value": {
+                    "idempotency_key": "SA-PAY-20261123-001",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "payment": {
+                      "date": "2026-11-23",
+                      "party": {
+                        "dealer_code": "SA-S001"
+                      },
+                      "payment": {
+                        "ledger_name": "Cash"
+                      },
+                      "amount": 2500
+                    }
+                  }
+                },
+                "against_bill": {
+                  "summary": "Name based payment against an existing supplier bill",
+                  "value": {
+                    "idempotency_key": "SA-PAY-20261123-002",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "payment": {
+                      "date": "2026-11-23",
+                      "voucher_type": "Payment",
+                      "voucher_number": "SA-PAY-002",
+                      "party": {
+                        "ledger_name": "Sample Agro Supplier"
+                      },
+                      "payment": {
+                        "ledger_name": "Sample Bank"
+                      },
+                      "amount": 2500,
+                      "bill_reference": "SUP-INV-015",
+                      "bill_type": "Agst Ref"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment Voucher accepted by Tally, including an already-completed duplicate.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Tally accepted the Payment Voucher.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "succeeded",
+                  "duplicate": false,
+                  "transaction_type": "payment_voucher",
+                  "voucher_number": "PAY-1001",
+                  "submitted_voucher_number": "PAY-1001",
+                  "tally_result": {
+                    "voucher_number": "PAY-1001",
+                    "voucher_number_source": "tally"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PushResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/TallyRejected"
+          },
+          "503": {
+            "description": "Connector/Tally unavailable. error_code identifies CONNECTOR_NOT_CONNECTED, CONNECTOR_NOT_RESPONDING or TALLY_NOT_CONNECTED. No new job is queued after failed preflight; request_id is present if a disconnection occurred after acceptance.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 2013,
+                  "type": "SERVICE_UNAVAILABLE",
+                  "message": "Connector is not connected. Start the Connector and connect it to the Server.",
+                  "error_code": "CONNECTOR_NOT_CONNECTED"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Connector has not completed the job within the configured wait. Work may still finish; read status using request_id before retrying. Preflight failures instead return code 2015 with error_code TALLY_TIMEOUT or CONNECTOR_CHECK_TIMEOUT.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 2011,
+                  "type": "GATEWAY_TIMEOUT",
+                  "message": "The Connector has not returned a Tally result before the response timeout. The request remains queued or processing.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "queued"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/payments/{requestId}": {
+      "get": {
+        "tags": [
+          "Payment Vouchers"
+        ],
+        "summary": "Read saved Payment Voucher status",
+        "operationId": "getPaymentVoucherStatus",
+        "description": "Reads the persisted client-scoped request without contacting Tally; available while Connector/Tally are offline. Missing/mismatched request kind returns 404. Terminal jobs are retained 90 days by default.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored request and latest status/result.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Payment Voucher request retrieved.",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "transaction_type": "payment_voucher",
+                  "status": "succeeded",
+                  "attempt_count": 1,
+                  "destination": {
+                    "company_id": "01"
+                  },
+                  "payment": {
+                    "voucher_type": "Payment",
+                    "voucher_number": "PAY-1001",
+                    "date": "2026-10-28",
+                    "party": {
+                      "ledger_name": "Demo Supplier"
+                    },
+                    "payment": {
+                      "ledger_name": "Cash"
+                    },
+                    "amount": 200
+                  },
+                  "tally_result": {
+                    "voucher_number": "PAY-1001",
+                    "voucher_number_source": "tally"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/ledgers/statement": {
+      "post": {
+        "tags": [
+          "Ledger Statements"
+        ],
+        "summary": "Read a normalized ledger statement from the Connector SQLite cache",
+        "operationId": "getLedgerStatement",
+        "description": "Returns the selected company's synced ledger snapshot as JSON. company_id is required; there is no company-name default. Supply dealer_code or ledger_name, with code taking priority. The code must resolve in this company's cache; a missing code does not fall back to a supplied name. Date range is inclusive, YYYY-MM-DD, 1900–2099, from_date ≤ to_date. Connector must be online and a completed company snapshot must exist. Check last_synced_at, sync_status and is_stale. This read does not force a fresh Tally sync. On HTTP 504 use request_id with the ledger statement status endpoint.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "company_id",
+                  "from_date",
+                  "to_date"
+                ],
+                "properties": {
+                  "company_id": {
+                    "type": "string"
+                  },
+                  "dealer_code": {
+                    "type": "string",
+                    "description": "String code mapped from the Tally ledger Narration in this integration. It is not the ledger MasterID, alias or GSTIN. Use a code present in the selected company's synced cache."
+                  },
+                  "ledger_name": {
+                    "type": "string",
+                    "description": "Exact ledger name fallback when dealer_code is omitted."
+                  },
+                  "from_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to_date": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "dealer_code"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "ledger_name"
+                    ]
+                  }
+                ]
+              },
+              "examples": {
+                "by_code": {
+                  "summary": "Statement by dealer_code with ledger_name omitted",
+                  "value": {
+                    "company_id": "01",
+                    "dealer_code": "SA-D001",
+                    "from_date": "2026-11-01",
+                    "to_date": "2026-11-23"
+                  }
+                },
+                "by_name": {
+                  "summary": "Statement by ledger_name with dealer_code omitted",
+                  "value": {
+                    "company_id": "01",
+                    "ledger_name": "Sample Agro Dealer",
+                    "from_date": "2026-11-01",
+                    "to_date": "2026-11-23"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized statement; no activity returns an empty entries array.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Ledger statement retrieved from local synced database.",
+                  "data": {
+                    "company": "Demo Company",
+                    "ledger_name": "Demo Customer",
+                    "from_date": "2026-10-01",
+                    "to_date": "2026-10-31",
+                    "opening_balance": {
+                      "amount": 0,
+                      "type": null
+                    },
+                    "entries": [
+                      {
+                        "date": "2026-10-31",
+                        "voucher_no": "44",
+                        "voucher_type": "Sales New",
+                        "master_id": "123",
+                        "narration": "",
+                        "particulars": [
+                          "Sales"
+                        ],
+                        "debit": 250,
+                        "credit": 0,
+                        "balance": {
+                          "amount": 250,
+                          "type": "Dr"
+                        }
+                      }
+                    ],
+                    "total_debit": 250,
+                    "total_credit": 0,
+                    "closing_balance": {
+                      "amount": 250,
+                      "type": "Dr"
+                    },
+                    "source": "local_sqlite",
+                    "last_synced_at": "2026-10-23T10:00:00.000Z",
+                    "sync_status": "ready",
+                    "is_stale": false
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "HTTP status label such as OK, CREATED, BAD_REQUEST or GATEWAY_TIMEOUT."
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LedgerStatement"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "description": "Ledger not found in the selected company."
+          },
+          "502": {
+            "description": "Connector or local statement read failed."
+          },
+          "503": {
+            "description": "Connector is offline/unresponsive, or the local cache has not completed initial sync. error_code is present for Connector availability failures."
+          },
+          "504": {
+            "description": "Connector response timed out; request_id can be used at the status endpoint."
+          }
+        },
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/ledgers/{requestId}/status": {
+      "get": {
+        "tags": [
+          "Ledger Statements"
+        ],
+        "operationId": "getLedgerStatementStatus",
+        "summary": "Read a ledger statement job status and completed result",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored ledger job status/result.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "code": 1000,
+                  "type": "OK",
+                  "message": "Success",
+                  "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+                  "status": "succeeded",
+                  "statement": {
+                    "company": "Demo Company",
+                    "ledger_name": "Demo Customer",
+                    "from_date": "2026-10-01",
+                    "to_date": "2026-10-31",
+                    "opening_balance": {
+                      "amount": 0,
+                      "type": null
+                    },
+                    "entries": [],
+                    "total_debit": 0,
+                    "total_credit": 0,
+                    "closing_balance": {
+                      "amount": 0,
+                      "type": null
+                    },
+                    "source": "local_sqlite",
+                    "last_synced_at": "2026-10-28T08:00:00.000Z",
+                    "sync_status": "ready",
+                    "is_stale": false
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ClientUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Reads the saved ledger job without contacting Tally. Successful result is in statement; failed result can contain error. Works while Connector/Tally are offline.",
+        "x-audience": "application"
+      }
+    },
+    "/api/v1/ledgers/create": {
+      "post": {
+        "tags": [
+          "Ledger Creation"
+        ],
+        "operationId": "createLedger",
+        "summary": "Create and verify one ledger in Tally",
+        "description": "Requires Connector 0.2.5 or newer, an open client-scoped company and an existing parent group. This is create-only and supports alias, description, credit, mailing, tax, party banking and opening details. Opening and dated mailing/GST entries use company Books From, not a later financial-year opening. Names and non-empty dealer codes are checked within the selected company. dealer_code is mapped to Tally Narration. The response waits for import and read-back verification. Reuse idempotency_key only for the same company and payload. A durable Server claim and Connector journal prevent an automatic second import after an uncertain response or reinstall. Repeating an uncertain request performs read-back verification only. Creation may already have completed when HTTP 409 reports LEDGER_CREATE_OUTCOME_UNKNOWN. HTTP 504 means poll status. Cache queue failure does not turn verified Tally creation into a failed import.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LedgerCreateRequest"
+              },
+              "examples": {
+                "minimal": {
+                  "summary": "Minimum ledger creation with all optional details omitted",
+                  "value": {
+                    "idempotency_key": "SA-LEDGER-20261123-001",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "ledger": {
+                      "name": "Sample Agro Dealer",
+                      "parent": "Sundry Debtors"
+                    }
+                  }
+                },
+                "with_details": {
+                  "summary": "Ledger creation with dealer code and optional details",
+                  "value": {
+                    "idempotency_key": "SA-LEDGER-20261123-002",
+                    "destination": {
+                      "company_id": "01"
+                    },
+                    "ledger": {
+                      "name": "Sample Agro Dealer Two",
+                      "parent": "Sundry Debtors",
+                      "dealer_code": "SA-D002",
+                      "bill_wise": true,
+                      "alias": "SAMPLE-DEALER-TWO",
+                      "description": "Illustrative dealer master",
+                      "credit_details": {
+                        "default_credit_period_days": 30,
+                        "check_credit_days_during_voucher_entry": true
+                      },
+                      "mailing_details": {
+                        "name": "Sample Agro Dealer Two",
+                        "address": [
+                          "Sample Road",
+                          "Pune"
+                        ],
+                        "state": "Maharashtra",
+                        "country": "India",
+                        "pincode": "411001"
+                      },
+                      "tax_details": {
+                        "registration_type": "Unregistered/Consumer"
+                      },
+                      "bank_details": {
+                        "account_holder_name": "Sample Agro Dealer Two",
+                        "bank_name": "Sample Bank",
+                        "branch": "Pune",
+                        "account_number": "00123456789"
+                      },
+                      "opening_balance": {
+                        "amount": 0,
+                        "type": "Dr"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The requested ledger was read back and verified in Tally. Cache update may still be queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, malformed or unsupported fields. Nested errors identify the precise ledger field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client credentials."
+          },
+          "404": {
+            "description": "Company or request not found for this client."
+          },
+          "409": {
+            "description": "Duplicate name/code, unknown parent, idempotency conflict, Tally rejection or uncertain creation outcome. Inspect error_code and tally_result; do not blindly create with a new key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Invalid or incomplete upstream Tally result."
+          },
+          "503": {
+            "description": "Connector/Tally unavailable, local creation storage unavailable, or a local sync holds Tally busy."
+          },
+          "504": {
+            "description": "Response deadline expired. Use request_id to read status before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledgers/create/{requestId}/status": {
+      "get": {
+        "tags": [
+          "Ledger Creation"
+        ],
+        "operationId": "getLedgerCreateStatus",
+        "summary": "Read a ledger creation request and its verified result",
+        "description": "Client-scoped status read. Does not require an online Connector and does not itself import or retry anything.",
+        "security": [
+          {
+            "clientId": [],
+            "clientApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored request and any creation, verification and cache queue results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client credentials."
+          },
+          "404": {
+            "description": "No ledger creation request with this ID belongs to this client."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SalesVoucherPush": {
+        "type": "object",
+        "required": [
+          "destination",
+          "sales"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "description": "Optional, at most 200 characters; recommended for all create calls. Reuse only for retries of the same operation. Voucher requests do not compare changed payloads on a repeated key; use a new key for a genuinely new voucher.",
+            "maxLength": 200
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "sales": {
+            "type": "object",
+            "required": [
+              "date",
+              "party",
+              "items"
+            ],
+            "properties": {
+              "voucher_type": {
+                "type": "string",
+                "default": "Sales"
+              },
+              "voucher_mode": {
+                "type": "string",
+                "default": "Item Invoice"
+              },
+              "voucher_number": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "description": "YYYY-MM-DD, YYYYMMDD, or DD-MM-YYYY.",
+                "example": "2026-10-12"
+              },
+              "party": {
+                "$ref": "#/components/schemas/PartyLedger"
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              },
+              "total_amount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Optional. Defaults to the sum of item.amount or quantity × rate. Examples are simple item totals without separate GST/tax/charge postings; this API is not documented as an automatic tax calculator."
+              },
+              "sales_ledger": {
+                "type": "string",
+                "description": "Default sales ledger for all items, otherwise specify it on every item.",
+                "example": "Sales"
+              },
+              "party_ledger_entry": {
+                "type": "object",
+                "description": "Optional explicit customer ledger entry; service normalizes amount to a negative absolute value.",
+                "properties": {
+                  "ledger": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "bill_reference": {
+                    "type": "string"
+                  },
+                  "bill_type": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "description": "Canonical item invoice. Every item must specify sales_ledger or inherit sales.sales_ledger. Legacy party_ledger and other aliases are accepted."
+          }
+        }
+      },
+      "Destination": {
+        "type": "object",
+        "required": [
+          "company_id"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "description": "Client company sequence ID (string, e.g. \"01\") returned by GET /api/v1/companies. Must belong to this client and be open.",
+            "example": "01"
+          }
+        }
+      },
+      "PartyLedger": {
+        "type": "object",
+        "description": "Identify an existing party by dealer_code or exact ledger_name. With a valid synced dealer_code, omit ledger_name. Code lookup needs the selected company's synced ledger catalogue. Duplicate code matches fail. For predictable integration, use one identity form per request.",
+        "properties": {
+          "dealer_code": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "String code mapped from the Tally ledger Narration in this integration. It is not the ledger MasterID, alias or GSTIN. Use a code present in the selected company's synced cache.",
+            "example": "DL-10045"
+          },
+          "ledger_name": {
+            "type": "string",
+            "description": "Exact customer or supplier ledger name in the selected Tally company; fallback when dealer_code is not supplied.",
+            "example": "Demo Customer"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "dealer_code"
+            ]
+          },
+          {
+            "required": [
+              "ledger_name"
+            ]
+          }
+        ]
+      },
+      "Item": {
+        "type": "object",
+        "required": [
+          "quantity",
+          "rate"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "item_code"
+            ]
+          },
+          {
+            "required": [
+              "stock_item"
+            ]
+          }
+        ],
+        "properties": {
+          "item_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "00123",
+            "description": "Tally Stock Item Part No. (MAILINGNAME). Takes priority over stock_item. Resolved within destination.company_id from the Connector stock master cache. A missing code returns 404; a code shared by multiple items returns 409. Complete a company sync after updating Part No. Values must be strings to preserve leading zeros."
+          },
+          "stock_item": {
+            "type": "string",
+            "example": "Demo Item",
+            "description": "Used when item_code is not supplied. A supplied invalid code never falls back to this name."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 2
+          },
+          "unit": {
+            "type": "string",
+            "example": "Nos"
+          },
+          "actual_quantity": {
+            "type": "number"
+          },
+          "actual_unit": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "number",
+            "minimum": 0,
+            "example": 100
+          },
+          "amount": {
+            "type": "number",
+            "description": "Optional. Defaults to quantity × rate. Supply amount explicitly when needed to match your accounting rules."
+          },
+          "sales_ledger": {
+            "type": "string",
+            "description": "Sales ledger for this item. For Sales Vouchers it is required here or inherited from sales.sales_ledger."
+          },
+          "batch": {
+            "type": "object",
+            "description": "Include for stock items requiring batch/godown allocation; use exact Tally master names.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "godown": {
+                "type": "string"
+              },
+              "manufactured_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "expiry_date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "PushResult": {
+        "type": "object",
+        "required": [
+          "success",
+          "code",
+          "type",
+          "message",
+          "request_id",
+          "status"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "description": "HTTP status label such as OK, CREATED, BAD_REQUEST or GATEWAY_TIMEOUT."
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded"
+            ]
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "transaction_type": {
+            "type": "string",
+            "enum": [
+              "sales_order",
+              "sales_voucher",
+              "receipt_voucher",
+              "purchase_order",
+              "purchase_voucher",
+              "payment_voucher"
+            ]
+          },
+          "voucher_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Verified number from Tally; null when no final number was confirmed."
+          },
+          "submitted_voucher_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "tally_result": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "description": "Available metadata depends on the Connector/Tally result."
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "code": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "error_code": {
+            "type": "string",
+            "description": "Optional machine-readable availability or operation failure. Ledger creation can return LEDGER_ALREADY_EXISTS, DEALER_CODE_CONFLICT, LEDGER_PARENT_NOT_FOUND, IDEMPOTENCY_CONFLICT, LEDGER_IMPORT_REJECTED, LEDGER_CREATE_OUTCOME_UNKNOWN or SYNC_BUSY."
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "RequestRecord": {
+        "type": "object",
+        "description": "Client-scoped stored request. Additional payload/timestamp/result properties can be present. Sales Vouchers are stored under sales_order for Connector compatibility.",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "description": "HTTP status label such as OK, CREATED, BAD_REQUEST or GATEWAY_TIMEOUT."
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transaction_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "fetching",
+              "building_xml",
+              "pushing",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "attempt_count": {
+            "type": "integer"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "error": {
+            "type": "string"
+          },
+          "tally_result": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "ledger": {
+            "$ref": "#/components/schemas/LedgerCreateInput"
+          },
+          "ledger_import_attempted_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Server records the sole permitted ledger import attempt before sending XML."
+          },
+          "sales_order": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "receipt": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "purchase_order": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "purchase": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "payment": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LedgerCreateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "parent"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Ledger name. Leading/trailing whitespace is removed; XML/control characters are validated."
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Existing Tally accounting group. The API never creates or substitutes a group automatically."
+          },
+          "dealer_code": {
+            "type": "string",
+            "maxLength": 200,
+            "default": "",
+            "description": "Optional code mapped to Tally Narration. A non-empty code must be unused in the selected company."
+          },
+          "bill_wise": {
+            "type": "boolean",
+            "default": false,
+            "description": "Sets Maintain balances bill-by-bill. Does not import opening bills."
+          },
+          "alias": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Optional alias, checked against names and aliases within the selected company."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "credit_details": {
+            "$ref": "#/components/schemas/LedgerCreditDetails"
+          },
+          "mailing_details": {
+            "$ref": "#/components/schemas/LedgerMailingDetails"
+          },
+          "tax_details": {
+            "$ref": "#/components/schemas/LedgerTaxDetails"
+          },
+          "bank_details": {
+            "$ref": "#/components/schemas/LedgerBankDetails"
+          },
+          "opening_balance": {
+            "$ref": "#/components/schemas/LedgerOpeningBalance"
+          }
+        }
+      },
+      "LedgerCreditDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "default_credit_period_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36500
+          },
+          "check_credit_days_during_voucher_entry": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LedgerMailingDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "address": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 255,
+              "minLength": 1
+            }
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "pincode": {
+            "type": "string",
+            "maxLength": 20
+          }
+        },
+        "description": "Dated mailing details start at the selected company Books From date. Country/state values remain subject to native Tally validation."
+      },
+      "LedgerTaxDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "pan": {
+            "type": "string",
+            "maxLength": 10,
+            "description": "PAN or empty string; trimmed and uppercased. Syntax is checked, not registration status."
+          },
+          "registration_type": {
+            "type": "string",
+            "enum": [
+              "Regular",
+              "Composition",
+              "Unregistered",
+              "Unregistered/Consumer",
+              "Consumer",
+              "Unknown"
+            ],
+            "description": "Unregistered normalizes to Unregistered/Consumer."
+          },
+          "gstin": {
+            "type": "string",
+            "maxLength": 15,
+            "description": "GSTIN or empty string; trimmed/uppercased. Must contain the supplied PAN when both are supplied."
+          }
+        },
+        "description": "Prime 3+ GST registration entries start at the selected company Books From date."
+      },
+      "LedgerBankDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "account_holder_name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          "bank_name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "account_number": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "description": "String to preserve leading zeros."
+          },
+          "ifsc_code": {
+            "type": "string",
+            "maxLength": 11,
+            "description": "11-character IFSC or empty string; uppercased and syntax checked."
+          }
+        },
+        "nullable": true,
+        "required": [
+          "account_holder_name",
+          "bank_name",
+          "account_number"
+        ],
+        "description": "One default party payment account. Omit or send null for no banking details; not a Bank Accounts ledger or multiple accounts."
+      },
+      "LedgerOpeningBalance": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "description": "Non-negative amount, up to two decimals and within safe integer cents."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Dr",
+              "Cr"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "type"
+        ],
+        "description": "Original opening at company Books From, not a later selected FY. Dr emits negative XML, Cr positive. Zero has no financial direction. No opening bill references are created."
+      },
+      "ReceiptVoucherPush": {
+        "type": "object",
+        "required": [
+          "destination",
+          "receipt"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "description": "Optional, at most 200 characters; recommended for all create calls. Reuse only for retries of the same operation. Voucher requests do not compare changed payloads on a repeated key; use a new key for a genuinely new voucher.",
+            "maxLength": 200
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "receipt": {
+            "type": "object",
+            "required": [
+              "date",
+              "party",
+              "payment",
+              "amount"
+            ],
+            "properties": {
+              "voucher_type": {
+                "type": "string",
+                "default": "Receipt"
+              },
+              "voucher_number": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "description": "YYYY-MM-DD, YYYYMMDD, or DD-MM-YYYY.",
+                "example": "2026-10-12"
+              },
+              "party": {
+                "$ref": "#/components/schemas/PartyLedger"
+              },
+              "payment": {
+                "$ref": "#/components/schemas/CashBankLedger"
+              },
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "bill_reference": {
+                "type": "string",
+                "description": "Existing sales bill reference. Defaults bill_type to Agst Ref when supplied; otherwise service uses On Account."
+              },
+              "bill_type": {
+                "type": "string",
+                "description": "Defaults to Agst Ref when bill_reference is supplied; otherwise On Account. Omit for default behavior."
+              },
+              "custom_fields": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          }
+        }
+      },
+      "CashBankLedger": {
+        "type": "object",
+        "required": [
+          "ledger_name"
+        ],
+        "properties": {
+          "ledger_name": {
+            "type": "string",
+            "description": "Exact Cash or Bank ledger name in Tally.",
+            "example": "Cash"
+          },
+          "group": {
+            "type": "string",
+            "description": "Optional Tally parent group."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank"
+            ]
+          }
+        }
+      },
+      "PaymentVoucherPush": {
+        "type": "object",
+        "required": [
+          "destination",
+          "payment"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "description": "Optional, at most 200 characters; recommended for all create calls. Reuse only for retries of the same operation. Voucher requests do not compare changed payloads on a repeated key; use a new key for a genuinely new voucher.",
+            "maxLength": 200
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "payment": {
+            "type": "object",
+            "required": [
+              "date",
+              "party",
+              "payment",
+              "amount"
+            ],
+            "properties": {
+              "voucher_type": {
+                "type": "string",
+                "default": "Payment"
+              },
+              "voucher_number": {
+                "type": "string",
+                "description": "Submitted voucher reference; final Tally numbering may differ."
+              },
+              "date": {
+                "type": "string",
+                "description": "Real calendar date. Use YYYY-MM-DD in new integrations.",
+                "format": "date",
+                "example": "2026-10-28"
+              },
+              "party": {
+                "$ref": "#/components/schemas/PartyLedger"
+              },
+              "custom_fields": {
+                "type": "object",
+                "description": "Technical Tally UDF names with scalar values.",
+                "additionalProperties": {}
+              },
+              "payment": {
+                "$ref": "#/components/schemas/CashBankLedger"
+              },
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "bill_reference": {
+                "type": "string"
+              },
+              "bill_type": {
+                "type": "string",
+                "description": "Defaults to Agst Ref when bill_reference is supplied; otherwise On Account. Omit for default behavior."
+              }
+            }
+          }
+        }
+      },
+      "LedgerStatement": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "ledger_name": {
+            "type": "string"
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "opening_balance": {
+            "$ref": "#/components/schemas/Balance"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntry"
+            }
+          },
+          "total_debit": {
+            "type": "number"
+          },
+          "total_credit": {
+            "type": "number"
+          },
+          "closing_balance": {
+            "$ref": "#/components/schemas/Balance"
+          },
+          "source": {
+            "type": "string",
+            "example": "local_sqlite"
+          },
+          "last_synced_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sync_status": {
+            "type": "string"
+          },
+          "is_stale": {
+            "type": "boolean"
+          },
+          "company_details": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "details_available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Balance": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "Dr",
+              "Cr",
+              null
+            ]
+          }
+        }
+      },
+      "LedgerEntry": {
+        "type": "object",
+        "description": "Normalized base-currency movement. Optional inventory/bill details come from the synced cache.",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "voucher_no": {
+            "type": "string"
+          },
+          "voucher_type": {
+            "type": "string"
+          },
+          "master_id": {
+            "type": "string"
+          },
+          "narration": {
+            "type": "string"
+          },
+          "particulars": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "debit": {
+            "type": "number"
+          },
+          "credit": {
+            "type": "number"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/Balance"
+          },
+          "inventory_entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "bill_allocations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "LedgerCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key",
+          "destination",
+          "ledger"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Required non-blank retry key. Reuse only with the same company and normalized payload."
+          },
+          "destination": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "company_id"
+            ],
+            "properties": {
+              "company_id": {
+                "type": "string",
+                "description": "Client company ID from GET /api/v1/companies. The company must be open.",
+                "example": "02"
+              }
+            }
+          },
+          "ledger": {
+            "$ref": "#/components/schemas/LedgerCreateInput"
+          }
+        }
+      },
+      "LedgerCreateResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "code": {
+            "type": "integer",
+            "example": 1000
+          },
+          "type": {
+            "type": "string",
+            "example": "OK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "example": "succeeded"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "transaction_type": {
+            "type": "string",
+            "enum": [
+              "ledger_create"
+            ]
+          },
+          "ledger": {
+            "type": "object",
+            "properties": {
+              "company_id": {
+                "type": "string",
+                "example": "02"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parent": {
+                "type": "string"
+              },
+              "dealer_code": {
+                "type": "string"
+              },
+              "bill_wise": {
+                "type": "boolean"
+              },
+              "master_id": {
+                "type": "string"
+              },
+              "guid": {
+                "type": "string"
+              },
+              "alias": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Optional alias, checked against names and aliases within the selected company."
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "credit_details": {
+                "$ref": "#/components/schemas/LedgerCreditDetails"
+              },
+              "mailing_details": {
+                "$ref": "#/components/schemas/LedgerMailingDetails"
+              },
+              "tax_details": {
+                "$ref": "#/components/schemas/LedgerTaxDetails"
+              },
+              "bank_details": {
+                "$ref": "#/components/schemas/LedgerBankDetails"
+              },
+              "opening_balance": {
+                "$ref": "#/components/schemas/LedgerOpeningBalance"
+              }
+            }
+          },
+          "tally_result": {
+            "type": "object",
+            "properties": {
+              "verified": {
+                "type": "boolean"
+              },
+              "created": {
+                "type": "boolean",
+                "nullable": true,
+                "description": "true only with an accepted creation summary; null when existence was verified after an uncertain response."
+              },
+              "recovered": {
+                "type": "boolean"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "created_and_verified",
+                  "verified_after_uncertain_import"
+                ]
+              },
+              "import_result": {
+                "type": "object",
+                "nullable": true,
+                "additionalProperties": true
+              },
+              "cache_update": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "pending",
+                      "initial_sync_required"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "ValidationError": {
+        "description": "Invalid input. errors includes field paths, including nested item paths.",
+        "content": {
+          "application/json": {
+            "example": {
+              "success": false,
+              "code": 2001,
+              "type": "BAD_REQUEST",
+              "message": "Invalid voucher request.",
+              "errors": [
+                {
+                  "field": "sales.items[0].sales_ledger",
+                  "message": "Sales ledger is required on the item or sales voucher."
+                }
+              ]
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "ClientUnauthorized": {
+        "description": "Missing or invalid client ID/API key.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "success": false,
+              "code": 2005,
+              "type": "UNAUTHORIZED",
+              "message": "X-Client-ID and X-API-Key headers are required."
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Request ID was not found for the authenticated client.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "success": false,
+              "code": 2004,
+              "type": "NOT_FOUND",
+              "message": "Sales order request not found."
+            }
+          }
+        }
+      },
+      "TallyRejected": {
+        "description": "Tally rejected this import. Correct the business data after inspecting error.",
+        "content": {
+          "application/json": {
+            "example": {
+              "success": false,
+              "code": 2012,
+              "type": "BAD_GATEWAY",
+              "message": "Tally did not accept the voucher.",
+              "request_id": "18771bcc-5374-4c11-8e43-0b930659de08",
+              "status": "failed",
+              "error": "Tally returned an import error."
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "clientId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Client-ID",
+        "description": "Client ID issued during registration."
+      },
+      "clientApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "CRM API key sent to the registered email address."
+      }
+    },
+    "parameters": {
+      "RequestId": {
+        "name": "requestId",
+        "in": "path",
+        "required": true,
+        "description": "Request ID returned by the push endpoint.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    }
+  }
+}

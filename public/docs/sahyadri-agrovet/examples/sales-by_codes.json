@@ -1,0 +1,21 @@
+{
+  "idempotency_key": "SA-SALES-20261123-001",
+  "destination": {
+    "company_id": "01"
+  },
+  "sales": {
+    "date": "2026-11-23",
+    "party": {
+      "dealer_code": "SA-D001"
+    },
+    "sales_ledger": "Sales",
+    "items": [
+      {
+        "item_code": "000123",
+        "quantity": 10,
+        "unit": "Nos",
+        "rate": 500
+      }
+    ]
+  }
+}

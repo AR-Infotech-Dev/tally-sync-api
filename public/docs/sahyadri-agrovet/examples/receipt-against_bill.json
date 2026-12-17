@@ -1,0 +1,20 @@
+{
+  "idempotency_key": "SA-REC-20261123-002",
+  "destination": {
+    "company_id": "01"
+  },
+  "receipt": {
+    "date": "2026-11-23",
+    "voucher_type": "Receipt",
+    "voucher_number": "SA-REC-002",
+    "party": {
+      "ledger_name": "Sample Agro Dealer"
+    },
+    "payment": {
+      "ledger_name": "Sample Bank"
+    },
+    "amount": 5000,
+    "bill_reference": "SA-INV-002",
+    "bill_type": "Agst Ref"
+  }
+}

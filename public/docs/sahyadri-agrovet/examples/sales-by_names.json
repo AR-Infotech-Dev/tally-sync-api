@@ -1,0 +1,25 @@
+{
+  "idempotency_key": "SA-SALES-20261123-002",
+  "destination": {
+    "company_id": "01"
+  },
+  "sales": {
+    "date": "2026-11-23",
+    "voucher_type": "Sales",
+    "voucher_number": "SA-INV-002",
+    "party": {
+      "ledger_name": "Sample Agro Dealer"
+    },
+    "items": [
+      {
+        "stock_item": "Sample Agro Product",
+        "quantity": 10,
+        "unit": "Nos",
+        "rate": 500,
+        "amount": 5000,
+        "sales_ledger": "Sales"
+      }
+    ],
+    "total_amount": 5000
+  }
+}

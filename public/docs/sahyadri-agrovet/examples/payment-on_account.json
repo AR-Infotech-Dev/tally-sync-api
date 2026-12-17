@@ -1,0 +1,16 @@
+{
+  "idempotency_key": "SA-PAY-20261123-001",
+  "destination": {
+    "company_id": "01"
+  },
+  "payment": {
+    "date": "2026-11-23",
+    "party": {
+      "dealer_code": "SA-S001"
+    },
+    "payment": {
+      "ledger_name": "Cash"
+    },
+    "amount": 2500
+  }
+}
