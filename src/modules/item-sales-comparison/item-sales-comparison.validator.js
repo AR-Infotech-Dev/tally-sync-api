@@ -80,15 +80,17 @@ export function validateItemSalesComparison(body) {
   }
   if (
     body.match_by !== undefined &&
-    !(body.type === "ledger-wise" ? ["item_code", "stock_item"] : ["item_code"]).includes(
-      body.match_by,
-    )
+    !(
+      body.type === "ledger-wise"
+        ? ["item_code", "stock_item", "item_code_then_stock_item"]
+        : ["item_code"]
+    ).includes(body.match_by)
   )
     errors.push({
       field: "match_by",
       message:
         body.type === "ledger-wise"
-          ? "Ledger-wise comparison matches by stock_item; omit match_by or use stock_item."
+          ? "Ledger-wise comparison matches by item_code when available, otherwise stock_item. Omit match_by or use item_code_then_stock_item."
           : "Item Sales Comparison matches by item_code.",
     });
   if (body.type !== undefined && !["item-wise", "ledger-wise"].includes(body.type))

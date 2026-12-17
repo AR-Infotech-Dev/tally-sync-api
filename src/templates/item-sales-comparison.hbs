@@ -353,9 +353,11 @@
       </tbody>
       <tfoot>
         <tr class="totals">
-          <td colspan="2">Total value</td>
-          <td></td><td></td><td class="text-right">{{total_a}}</td>
-          <td></td><td></td><td class="text-right">{{total_b}}</td>
+          <td colspan="2">Total Qty / Value</td>
+          <td class="text-right">{{#each total_quantities_a}}<div>{{label}}</div>{{/each}}</td>
+          <td></td><td class="text-right">{{total_a}}</td>
+          <td class="text-right">{{#each total_quantities_b}}<div>{{label}}</div>{{/each}}</td>
+          <td></td><td class="text-right">{{total_b}}</td>
         </tr>
       </tfoot>
     </table>

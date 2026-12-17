@@ -22,10 +22,52 @@ const safeCents = (value) => {
   return value;
 };
 
-// Dealer selection scopes the report; stock names identify its items even when
-// Tally has no Part No. Legacy match_by:item_code requests remain usable here.
+// Keep Connector rows by stock name, including uncoded items. Match and group
+// codes on Server without changing the raw row indexes used by monthly data.
 export const comparisonMatchBy = (input) =>
   input.type === "ledger-wise" ? "stock_item" : input.match_by || "item_code";
+
+function mergeComparisonItems(first, next) {
+  const firstHasQuantity = Boolean(first.sales_quantity || first.return_quantity);
+  const nextHasQuantity = Boolean(next.sales_quantity || next.return_quantity);
+  const complete =
+    first.quantity_complete !== false &&
+    next.quantity_complete !== false &&
+    (!firstHasQuantity || !nextHasQuantity || key(first.unit) === key(next.unit));
+  const dealers = new Map();
+  for (const dealer of [...first.dealers, ...next.dealers]) {
+    const identity = JSON.stringify([key(dealer.name), key(dealer.dealer_code)]);
+    const previous = dealers.get(identity);
+    if (!previous) {
+      dealers.set(identity, { ...dealer });
+      continue;
+    }
+    const compatible =
+      previous.quantity_complete &&
+      dealer.quantity_complete &&
+      Number.isFinite(previous.qty) &&
+      Number.isFinite(dealer.qty) &&
+      (!previous.qty || !dealer.qty || key(previous.unit) === key(dealer.unit));
+    dealers.set(identity, {
+      ...previous,
+      qty: compatible ? roundQuantity(previous.qty + dealer.qty) : null,
+      unit: compatible ? (previous.qty ? previous.unit : dealer.unit || previous.unit) : null,
+      quantity_complete: compatible,
+    });
+  }
+  return {
+    ...first,
+    stock_items: [...new Set([...first.stock_items, next.stock_item])],
+    sales_cents: safeCents(first.sales_cents + next.sales_cents),
+    return_cents: safeCents(first.return_cents + next.return_cents),
+    sales_quantity: complete ? roundQuantity(first.sales_quantity + next.sales_quantity) : null,
+    return_quantity: complete ? roundQuantity(first.return_quantity + next.return_quantity) : null,
+    unit: complete ? (firstHasQuantity ? first.unit : next.unit || first.unit) : null,
+    quantity_complete: complete,
+    dealers: [...dealers.values()],
+    sales_lines: [...first.sales_lines, ...next.sales_lines],
+  };
+}
 const financialYear = (report) => {
   const from = report?.synced_from_date;
   const to = report?.synced_to_date;
@@ -108,10 +150,15 @@ function buildSummaryComparison(reports, input) {
       );
     const rows = new Map();
     for (const row of report.rows) {
-      const identity = key(row[matchBy]);
+      const identity =
+        type === "ledger-wise"
+          ? key(row.item_code)
+            ? JSON.stringify(["item_code", key(row.item_code)])
+            : JSON.stringify(["stock_item", key(row.stock_item)])
+          : key(row[matchBy]);
       if (
         !identity ||
-        !row.stock_item ||
+        !key(row.stock_item) ||
         (row.quantity_complete !== undefined && typeof row.quantity_complete !== "boolean") ||
         (row.quantity_complete !== false &&
           !row.unit &&
@@ -178,13 +225,20 @@ function buildSummaryComparison(reports, input) {
           "Connector returned sales for an unexpected dealer. No comparison was generated.",
           502,
         );
-      if (rows.has(identity))
+      if (rows.has(identity) && type !== "ledger-wise")
         throw comparisonError(
           `Item '${row[matchBy]}' has multiple names or quantity units within ${report.company}. Use consistent Item Codes and units in Tally.`,
         );
       safeCents(row.sales_cents);
       safeCents(row.return_cents);
-      rows.set(identity, row);
+      rows.set(
+        identity,
+        type === "ledger-wise"
+          ? rows.has(identity)
+            ? mergeComparisonItems(rows.get(identity), row)
+            : { ...row, stock_items: [row.stock_item] }
+          : row,
+      );
     }
     return rows;
   });
@@ -200,6 +254,7 @@ function buildSummaryComparison(reports, input) {
       financial_year: financialYear(report),
       stock_item: row?.stock_item || null,
       item_code: row?.item_code || null,
+      ...(type === "ledger-wise" ? { stock_items: row?.stock_items || [] } : {}),
       dealers: row?.dealers || [],
       sales_lines: row?.sales_lines || [],
       unit: row?.quantity_complete === false ? null : row?.unit || null,
@@ -271,10 +326,11 @@ function buildSummaryComparison(reports, input) {
     };
   });
   const totals = reports.map((report, index) => {
+    const aggregateRows = [...maps[index].values()];
     let sales = 0,
       returns = 0;
     const quantities = new Map();
-    for (const row of report.rows) {
+    for (const row of aggregateRows) {
       sales = safeCents(sales + row.sales_cents);
       returns = safeCents(returns + row.return_cents);
       if (!row.unit || row.quantity_complete === false) continue;
@@ -283,15 +339,19 @@ function buildSummaryComparison(reports, input) {
       previous.quantity = roundQuantity(previous.quantity + metrics(row, report).quantity);
       quantities.set(unitKey, previous);
     }
+    const quantityComplete = aggregateRows.every((row) => row.quantity_complete !== false);
+    const quantitiesByUnit = quantityComplete ? [...quantities.values()] : [];
+    const singleUnit = quantitiesByUnit.length === 1 ? quantitiesByUnit[0] : null;
     return {
       company_id: input.company_ids[index].trim(),
       sales_amount: sales / 100,
       return_amount: returns / 100,
       amount: safeCents(sales - (basis === "net" ? returns : 0)) / 100,
-      quantity_complete: report.rows.every((row) => row.quantity_complete !== false),
-      quantities: report.rows.every((row) => row.quantity_complete !== false)
-        ? [...quantities.values()]
-        : [],
+      quantity_complete: quantityComplete,
+      quantity:
+        !quantityComplete || quantitiesByUnit.length > 1 ? null : (singleUnit?.quantity ?? 0),
+      unit: singleUnit?.unit || null,
+      quantities: quantitiesByUnit,
     };
   });
   const warnings = [];
@@ -331,7 +391,7 @@ function buildSummaryComparison(reports, input) {
       input.company_periods || input.from_date !== undefined
         ? "requested_periods"
         : "synced_periods",
-    match_by: matchBy,
+    match_by: type === "ledger-wise" ? "item_code_then_stock_item" : matchBy,
     type,
     dealer_code: type === "ledger-wise" ? input.dealer_code.trim() : null,
     item_code: input.item_code?.trim() || null,

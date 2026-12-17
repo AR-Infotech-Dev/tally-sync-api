@@ -30,6 +30,13 @@ const salesLinesForPdf = (lines, dealers) => {
     voucher_label: "",
   }));
 };
+const quantitiesForPdf = (total, available) => {
+  if (!available || total?.quantity_complete === false || !Array.isArray(total?.quantities))
+    return [{ label: "—" }];
+  return total.quantities.length
+    ? total.quantities.map(({ quantity, unit }) => ({ label: `${number(quantity, 9)} ${unit}` }))
+    : [{ label: "0" }];
+};
 function comparisonSection(report, title, ledgerWise = report.type === "ledger-wise") {
   const available = report.comparison_available !== false;
   return {
@@ -69,6 +76,8 @@ function comparisonSection(report, title, ledgerWise = report.type === "ledger-w
     })),
     total_a: available ? number(report.totals[0].amount) : "—",
     total_b: available ? number(report.totals[1].amount) : "—",
+    total_quantities_a: quantitiesForPdf(report.totals[0], available),
+    total_quantities_b: quantitiesForPdf(report.totals[1], available),
     total_delta: change(report.total_amount_difference),
   };
 }
