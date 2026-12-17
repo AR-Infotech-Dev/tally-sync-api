@@ -195,37 +195,50 @@ function buildSummaryComparison(reports, input) {
       ).trim()}' was not found in either company.`,
       404,
     );
-  const metrics = (row, report) => ({
-    financial_year: financialYear(report),
-    stock_item: row?.stock_item || null,
-    item_code: row?.item_code || null,
-    dealers: row?.dealers || [],
-    sales_lines: row?.sales_lines || [],
-    unit: row?.quantity_complete === false ? null : row?.unit || null,
-    quantity_complete: row?.quantity_complete !== false,
-    has_sales: Boolean(
-      row &&
-      (row.quantity_complete === false ||
-        row.sales_quantity ||
-        row.return_quantity ||
-        row.sales_cents ||
-        row.return_cents),
-    ),
-    sales_quantity:
-      row?.quantity_complete === false ? null : roundQuantity(row?.sales_quantity || 0),
-    sales_amount: (row?.sales_cents || 0) / 100,
-    return_quantity:
-      row?.quantity_complete === false ? null : roundQuantity(row?.return_quantity || 0),
-    return_amount: (row?.return_cents || 0) / 100,
-    quantity:
-      row?.quantity_complete === false
-        ? null
-        : roundQuantity(
-            (row?.sales_quantity || 0) - (basis === "net" ? row?.return_quantity || 0 : 0),
-          ),
-    amount:
-      safeCents((row?.sales_cents || 0) - (basis === "net" ? row?.return_cents || 0 : 0)) / 100,
-  });
+  const metrics = (row, report) => {
+    const result = {
+      financial_year: financialYear(report),
+      stock_item: row?.stock_item || null,
+      item_code: row?.item_code || null,
+      dealers: row?.dealers || [],
+      sales_lines: row?.sales_lines || [],
+      unit: row?.quantity_complete === false ? null : row?.unit || null,
+      quantity_complete: row?.quantity_complete !== false,
+      has_sales: Boolean(
+        row &&
+        (row.quantity_complete === false ||
+          row.sales_quantity ||
+          row.return_quantity ||
+          row.sales_cents ||
+          row.return_cents),
+      ),
+      sales_quantity:
+        row?.quantity_complete === false ? null : roundQuantity(row?.sales_quantity || 0),
+      sales_amount: (row?.sales_cents || 0) / 100,
+      return_quantity:
+        row?.quantity_complete === false ? null : roundQuantity(row?.return_quantity || 0),
+      return_amount: (row?.return_cents || 0) / 100,
+      quantity:
+        row?.quantity_complete === false
+          ? null
+          : roundQuantity(
+              (row?.sales_quantity || 0) - (basis === "net" ? row?.return_quantity || 0 : 0),
+            ),
+      amount:
+        safeCents((row?.sales_cents || 0) - (basis === "net" ? row?.return_cents || 0 : 0)) / 100,
+    };
+    const rate =
+      result.quantity_complete && result.unit && result.quantity !== 0
+        ? result.amount / result.quantity
+        : null;
+    return {
+      ...result,
+      rate:
+        rate !== null && Number.isFinite(rate) && Math.abs(rate * 1e6) <= Number.MAX_SAFE_INTEGER
+          ? Math.round(rate * 1e6) / 1e6
+          : null,
+    };
+  };
   const rows = [...new Set([...maps[0].keys(), ...maps[1].keys()])].sort().map((identity) => {
     const a = maps[0].get(identity),
       b = maps[1].get(identity);
@@ -326,6 +339,7 @@ function buildSummaryComparison(reports, input) {
     sales_basis: basis,
     difference_direction: "company_b_minus_company_a",
     amount_basis: "inventory_line_value_excluding_separate_tax_and_invoice_charges",
+    rate_basis: "amount_divided_by_quantity",
     companies: reports.map((report, index) => ({
       company_id: input.company_ids[index].trim(),
       company_name: report.company,

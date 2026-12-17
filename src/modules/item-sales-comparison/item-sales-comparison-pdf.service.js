@@ -30,11 +30,12 @@ const salesLinesForPdf = (lines, dealers) => {
     voucher_label: "",
   }));
 };
-function comparisonSection(report, title) {
+function comparisonSection(report, title, ledgerWise = report.type === "ledger-wise") {
   const available = report.comparison_available !== false;
   return {
     ...report,
     title,
+    is_ledger_wise: ledgerWise,
     stock_item_label: report.stock_item || report.rows?.[0]?.stock_item || null,
     comparison_available: available,
     company_a_label: report.companies[0]?.financial_year || "Company A",
@@ -61,6 +62,8 @@ function comparisonSection(report, title) {
       unit_b: row.company_b.quantity === null ? null : row.company_b.unit || row.company_a.unit,
       amount_a: number(row.company_a.amount),
       amount_b: number(row.company_b.amount),
+      rate_a: number(row.company_a.rate ?? null, 6),
+      rate_b: number(row.company_b.rate ?? null, 6),
       quantity_delta: change(row.quantity_difference, 9),
       amount_delta: change(row.amount_difference),
     })),
@@ -72,15 +75,22 @@ function comparisonSection(report, title) {
 export function buildItemSalesComparisonPdfData(report) {
   const summary = comparisonSection(report, "Year-wise comparison");
   const monthly = report.comparison_type === "month-wise";
+  const ledgerNames = new Map();
+  if (summary.is_ledger_wise)
+    for (const company of report.companies) {
+      const name = company.ledger_name?.trim();
+      if (name) ledgerNames.set(name.normalize("NFKC").toLowerCase(), name);
+    }
   return {
     ...summary,
     company_a: report.companies[0].company_name,
     company_b: report.companies[1].company_name,
     comparison_type_label: monthly ? "Month-wise" : "Year-wise",
     scope_label: report.type === "ledger-wise" ? "Ledger-wise" : "Item-wise",
+    ledger_header: [...ledgerNames.values()].join(" / "),
     is_monthly: monthly,
     sections: monthly
-      ? report.months.map((month) => comparisonSection(month, month.label))
+      ? report.months.map((month) => comparisonSection(month, month.label, summary.is_ledger_wise))
       : [summary],
   };
 }

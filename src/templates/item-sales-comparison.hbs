@@ -101,6 +101,10 @@
       margin-top: 14px;
     }
 
+    .ledger-month {
+      break-inside: avoid;
+    }
+
     h2 {
       margin: 0 0 3px;
       color: #102044;
@@ -168,6 +172,19 @@
       color: #102044;
       font-weight: 700;
     }
+
+    .ledger-title {
+      margin-top: 5px;
+      color: #64748b;
+      font-size: 18px;
+      overflow-wrap: anywhere;
+    }
+
+    .ledger-comparison .code-column { width: 10%; }
+    .ledger-comparison .name-column { width: 30%; }
+    .ledger-comparison .metric-column { width: 10%; }
+    .ledger-comparison .fy-heading { text-align: center; }
+    .ledger-comparison tfoot { display: table-row-group; }
 
     .dealer-row {
       padding: 4px 0;
@@ -247,8 +264,12 @@
     <div>
       <h1>Item Sales Comparison <span>{{comparison_type_label}}</span></h1>
       <p class="subtitle">{{scope_label}}{{#if dealer_code}} · Dealer Code: {{dealer_code}}{{/if}}</p>
+      {{#if is_ledger_wise}}
+      <h2 class="ledger-title">{{ledger_header}}</h2>
+      {{else}}
       {{#if stock_item_label}}
       <h1 style="font-size: 1.25rem; margin-bottom: 0.5rem;color: #64748b;">{{stock_item_label}}</h1>
+      {{/if}}
       {{/if}}
       {{!-- <p class="subtitle">{{comparison_type_label}}</p> --}}
     </div>
@@ -275,15 +296,70 @@
   {{#each warnings}}
   <p class="notes warning">{{this}}</p>
   {{/each}}
+  {{#unless is_ledger_wise}}
   {{#if is_monthly}}
   <p class="notes">Selected-period totals — A: {{total_a}} · B: {{total_b}} · Change: {{total_delta}}</p>
   {{/if}}
+  {{/unless}}
 
   {{#each sections}}
-  <section class="comparison-section">
+  <section class="comparison-section{{#if is_ledger_wise}}{{#if @root.is_monthly}} ledger-month{{/if}}{{/if}}">
     <h2>{{title}}</h2>
     <p class="section-period">{{period_label}}</p>
     {{#if comparison_available}}
+    {{#if is_ledger_wise}}
+    <table class="ledger-comparison">
+      <colgroup>
+        <col class="code-column" />
+        <col class="name-column" />
+        <col class="metric-column" />
+        <col class="metric-column" />
+        <col class="metric-column" />
+        <col class="metric-column" />
+        <col class="metric-column" />
+        <col class="metric-column" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th rowspan="2">Item Code</th>
+          <th rowspan="2">Item Name</th>
+          <th colspan="3" class="fy-heading">{{company_a_label}}</th>
+          <th colspan="3" class="fy-heading">{{company_b_label}}</th>
+        </tr>
+        <tr>
+          <th class="text-right">Qty</th>
+          <th class="text-right">Avg. Rate</th>
+          <th class="text-right">Total Value</th>
+          <th class="text-right">Qty</th>
+          <th class="text-right">Avg. Rate</th>
+          <th class="text-right">Total Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each rows}}
+        <tr>
+          <td>{{#if item_code}}{{item_code}}{{else}}—{{/if}}</td>
+          <td class="item-name">{{stock_item}}</td>
+          <td class="text-right">{{quantity_a}} {{unit_a}}</td>
+          <td class="text-right">{{rate_a}}</td>
+          <td class="text-right">{{amount_a}}</td>
+          <td class="text-right">{{quantity_b}} {{unit_b}}</td>
+          <td class="text-right">{{rate_b}}</td>
+          <td class="text-right">{{amount_b}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="8">No stock items to compare.</td></tr>
+        {{/each}}
+      </tbody>
+      <tfoot>
+        <tr class="totals">
+          <td colspan="2">Total value</td>
+          <td></td><td></td><td class="text-right">{{total_a}}</td>
+          <td></td><td></td><td class="text-right">{{total_b}}</td>
+        </tr>
+      </tfoot>
+    </table>
+    {{else}}
     <table>
       <thead>
         <tr>
@@ -370,11 +446,16 @@
         </tr>
       </tbody>
     </table>
+    {{/if}}
     {{else}}
     <p class="notes">{{message}}</p>
     {{/if}}
+    {{#if is_ledger_wise}}
+    <p class="footer-note">Avg. Rate = Total Value / Qty, in each company's currency per stock unit. Unavailable or zero quantity has no average rate. Values exclude separate tax and invoice charges. No automatic unit or currency conversion is applied.</p>
+    {{else}}
     <p class="footer-note">A quantity change is available only when the units are comparable. No automatic unit or
       currency conversion is applied.</p>
+    {{/if}}
   </section>
   {{/each}}
 </body>
